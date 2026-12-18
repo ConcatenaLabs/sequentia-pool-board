@@ -6,7 +6,7 @@ how reliably it actually produces, and what it has committed on-chain to paying 
 
 Live at [sequentiatestnet.com/pools/](https://sequentiatestnet.com/pools/).
 
-Two files, no build step:
+Two files, no build step, and no dependencies outside the Python standard library:
 
 - [`index.html`](index.html) — the whole page. Inline CSS and JS, no external assets,
   styled to match the rest of the site.
@@ -24,7 +24,14 @@ for is the reward, and that trust rests on three things being visible:
 
 1. **What the pool has committed to.** A pool that has committed to nothing keeps every fee
    its blocks earn. That is the default rather than an abuse, and the board says so in
-   plain words instead of leaving the column blank.
+   plain words instead of leaving the column blank. Of the three committed payout modes:
+   - `split` (Proportional) pays exact proportional shares from an on-chain pot. Anyone can
+     trigger the distribution with `claimpoolrewards`, and leaving forfeits accrued unclaimed
+     rewards.
+   - `lottery` (Lottery) pays one delegator per block drawn by stake weight: exact over time,
+     but lumpy.
+   - `direct` (Fixed address) locks rewards to a committed script, stopping a silent redirect
+     without enforcing a fair split.
 2. **Announced changes, while there is still time to act.** A payout policy cannot bind
    until it has been announced on-chain for the chain's notice period. That protection is
    worth nothing to a delegator who does not see the notice, so every announcement still
@@ -41,8 +48,9 @@ for is the reward, and that trust rests on three things being visible:
 ## The feed
 
 `pool-board-server.py` is deliberately **not** an RPC proxy. It exposes exactly one fixed
-query, no caller-supplied method or parameter reaches the node, and there is no wallet in
-the picture. It also caches behind a single lock, because a public board is polled by every
+query (`listpools` with parameters this repo chooses), no caller-supplied method or parameter
+reaches the node, no node URL, credential, or stack trace reaches a caller, and there is no
+wallet in the picture. It also caches behind a single lock, because a public board is polled by every
 viewer at once while `listpools` walks the whole stake registry: a crowd arriving together
 costs the node one call, not one each.
 
@@ -83,8 +91,9 @@ handle_path /pools/* {
 `handle_path` strips the prefix, so the service sees `/` for the page and `/pools.json` for
 the feed; it answers both, and also the unstripped `/pools/` and `/pools/pools.json`, so a
 front-end that keeps the prefix works too. `GET /healthz` answers `ok` without calling the
-node, for uptime checks. Run it under systemd so it comes back after a reboot (no unit is
-committed here). It holds no state and can be restarted freely.
+node, for uptime checks. Deployments pull directly from GitHub rather than editing files on
+the server or copying them from a workstation. Run it under systemd so it comes back after a
+reboot (no unit is committed here). It holds no state and can be restarted freely.
 
 ## Tests
 
@@ -94,18 +103,38 @@ node test_page_render.mjs           # the page, rendered against a fixture
 node test_page_render.mjs --live    # ...and against the deployed feed
 ```
 
+The offline tests require no network and no running node, and CI
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs both on every pull
+request and on `main`. Run both locally before pushing changes.
+
 `test_page_render.mjs` runs the page's own JavaScript over a feed in a minimal DOM and
 checks what came out: one row per pool, nothing rendering as `undefined` or `NaN`, a pool
 with no committed policy still saying it keeps everything, a pool producing nothing showing
 its zero, a pool owed nothing NOT being called unreliable, and an announced change reaching
 the top of the page with a deadline. Grepping the page for field names catches a rename;
 this catches a page that throws halfway through building the table, which a browser shows
-as a half-drawn board and reports nowhere.
+as a half-drawn board and reports nowhere. Add a case to its fixture whenever a new rendered
+state is added to the page.
 
 The Python tests cover the routes, the cache (including that a burst of concurrent viewers costs one
-upstream call), error handling, that no caller input can reach the node, and that the feed
-carries every field [`index.html`](index.html) renders. That last one is the point: a rename
-on either side fails the test rather than silently emptying a column on a public page.
+upstream call), error handling, that no caller input can reach the node and no internal detail
+can leak to callers, and that the feed carries every field [`index.html`](index.html) renders.
+If the node's `listpools` RPC gains or renames a field, update the sample payload in
+[`test_pool_board_server.py`](test_pool_board_server.py) and [`index.html`](index.html)
+together so a mismatch fails the test rather than silently emptying a column on a public page.
+The node side of the same contract is asserted in `test/functional/feature_pos_pools.py` in the
+[Sequentia](https://github.com/ConcatenaLabs/Sequentia) repository.
+
+## Development notes
+
+- **Keep it minimal.** This repository stays at two source files (`index.html`,
+  `pool-board-server.py`) and two test files, with no build step, no third-party dependencies,
+  and no state. Changes that need a framework, a database, or a package manifest belong in a
+  separate repository. The board intentionally lives outside the node repository.
+- **Stay factual about chain guarantees.** Keep public copy plain and honest about what the
+  chain enforces and what it does not, without marketing language.
+- **Copy style.** Avoid em dashes in public copy. Refer to the network as "Sequentia" and the
+  token as "Sequence token (SEQ)" (never "the SEQ chain").
 
 ## Related
 
