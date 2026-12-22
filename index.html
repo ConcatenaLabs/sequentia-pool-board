@@ -26,6 +26,11 @@
   .notice h3{margin:0 0 6px;font-size:15px;color:var(--amber)}
   .notice ul{margin:0;padding-left:20px} .notice li{margin:4px 0}
   .notice .cd{color:var(--amber);font-weight:600}
+  .syncwarn{background:#2a1414;border:1px solid #5a2b2b;border-radius:12px;padding:14px 18px;margin-bottom:20px}
+  .syncwarn h3{margin:0 0 6px;font-size:15px;color:#e88}
+  .syncwarn ul{margin:0;padding-left:20px} .syncwarn li{margin:4px 0}
+  .syncwarn p{margin:8px 0 0}
+  .fullkey{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
 
   .bar{background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
   table{border-collapse:collapse;width:100%;font-size:14px}
@@ -90,9 +95,10 @@
     <img src="/explorer/img/icons/SequentiaTestnet-menu-logo.svg" alt="Sequentia">
     <h1>Staking <span class="t">pools</span></h1>
   </div>
-  <p class="sub">Stake the Sequence token (tSEQ on this testnet) with a pool and share the rewards of the blocks
+  <p class="sub" id="intro">Stake the Sequence token with a pool and share the rewards of the blocks
   it produces. Your coins stay in your wallet, and you can leave at any time.</p>
 
+  <div id="sync"></div>
   <div class="stats" id="stats"></div>
   <div id="pending"></div>
 
@@ -168,12 +174,13 @@
   <div class="cards">
     <div class="card">
       <h3>From the web wallet</h3>
-      <p>Open the web wallet and choose <strong>More &rarr; Stake</strong>. It lists these pools; pick one and
-      stake from what you hold, with no key to copy. <a href="/wallet/">Open the web wallet</a></p>
+      <p>Open the web wallet and choose <strong>More &rarr; Stake</strong>. It lists these pools.
+      Match a pool by the full key in its row here. The opening characters alone do not identify a pool.
+      <a href="/wallet/">Open the web wallet</a></p>
     </div>
     <div class="card">
       <h3>From Sequentia Core</h3>
-      <p>Click a pool above for its key, paste it into the Staking tab and delegate. The tab shows what the pool
+      <p>Click a pool above for its full key, paste it into the Staking tab and delegate. The tab shows what the pool
       has committed to, warns you when it announces a change, and leaves in one action. A registered stake is all you need; the
       wallet can be offline afterwards. <a href="/download/core/">Download Sequentia Core</a></p>
     </div>
@@ -207,7 +214,8 @@ sequentia-cli -rpcwallet=&lt;wallet&gt; undelegatestake</pre>
       <a href="/">Home</a> · <a href="/explorer/">Explorer</a> · <a href="/faucet">Faucet</a> ·
       <a href="/download/core/">Download Sequentia Core</a>
     </div>
-    Testnet only; assets carry no value. This page reads a Sequentia node directly.
+    <div id="network-note">Testnet only; assets carry no value.</div>
+    This page reads a Sequentia node directly.
   </footer>
 </div>
 
@@ -220,28 +228,112 @@ let DATA = null, SORT = {key:'weight', desc:true}, OPEN = null;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// A pool key as the wallets show it: its first twelve characters.
-const shortKey = k => k.slice(0, 12) + '…';
+// Twelve hex characters from each end of a key. A compressed key begins with a
+// parity byte, so its first twelve hex characters are 41 bits and can be
+// searched for. Both ends are 96 bits. The full key is what a delegator matches.
+const KEY_EDGE = 12;
+function keyLabel(k){
+  const s = String(k ?? '');
+  if (s.length <= KEY_EDGE * 2) return s;
+  return s.slice(0, KEY_EDGE) + '…' + s.slice(-KEY_EDGE);
+}
 
-// Weight is atoms of the Sequence token, 1 coin = 1e8 atoms. This board shows
-// the testnet, whose ticker for it is tSEQ.
-const TICKER = 'tSEQ';
+// getblockchaininfo.chain is "sequentia" on mainnet and "test" on the public
+// testnet. SEQ only when the node says so; every other chain, and a feed that
+// has not said yet, stays tSEQ.
+function isMainnet(chain){ return chain === 'sequentia' || chain === 'main'; }
+function tickerOf(chain){ return isMainnet(chain) ? 'SEQ' : 'tSEQ'; }
+
+// Kept in step with pool-board-server.py. A reading older than READING_MAX_AGE
+// is a frozen feed: the node may have stopped answering while a notice ran.
+// A timestamp further ahead than MAX_FUTURE_SKEW is not a fresh reading either.
+const HEADER_LAG_MAX = 2;
+const TIP_LAG_BLOCKS = 10;
+const READING_MAX_AGE = 90;
+const MAX_FUTURE_SKEW = 7200;
+function asNum(v){ return typeof v === 'number' && Number.isFinite(v) ? v : null; }
+// A feed number as text, or the raw value when it is not a finite number.
+// Callers that place the result in HTML pass it through esc().
+function numText(v, format){
+  const n = asNum(v);
+  if (n === null) return v == null ? '' : String(v);
+  return format ? format(n) : String(n);
+}
+function intText(v){ return numText(v, n => Math.round(n).toLocaleString('en-US')); }
+function meterPct(share){
+  const n = asNum(share);
+  if (n === null || n <= 0) return 0;
+  return Math.min(100, n * 100);
+}
+function syncWarnings(d){
+  const now = Date.now() / 1000;
+  const msgs = [];
+  if (d.initialblockdownload === true) {
+    msgs.push('This node is still downloading blocks, so an announced fee change on the live network may not appear here yet.');
+  }
+  const blocks = asNum(d.blocks);
+  const height = asNum(d.height);
+  const headers = asNum(d.headers);
+  const blocksBehindHeaders = blocks !== null && headers !== null && headers - blocks > HEADER_LAG_MAX;
+  const heightBehindHeaders = height !== null && headers !== null && headers - height > HEADER_LAG_MAX;
+  if (blocksBehindHeaders || (blocks === null && heightBehindHeaders)) {
+    msgs.push('This node is behind the headers it has seen, so an announced fee change may be missing.');
+  }
+  // listpools.height and the chain tip are different readings. A pool list
+  // that lags the tip still needs the banner when blocks and headers agree.
+  const heightBehindBlocks = blocks !== null && height !== null && blocks - height > HEADER_LAG_MAX;
+  const heightAheadOfBlocks = blocks !== null && height !== null && height - blocks > HEADER_LAG_MAX;
+  if (heightBehindBlocks || heightAheadOfBlocks || (heightBehindHeaders && blocks !== null && !blocksBehindHeaders)) {
+    msgs.push("The pool list does not match this node's tip, so an announced fee change may be missing.");
+  }
+  const cadence = asNum(d.block_seconds);
+  const every = cadence !== null && cadence > 0 ? cadence : 60;
+  const tip = asNum(d.tip_time);
+  if (tip !== null && (now - tip > TIP_LAG_BLOCKS * every || tip - now > MAX_FUTURE_SKEW)) {
+    msgs.push('The chain tip this node reports is stale, so a fee change announced on the live network may not be shown yet.');
+  }
+  const at = asNum(d.generated_at);
+  if (at !== null && at - now > MAX_FUTURE_SKEW) {
+    msgs.push("This reading's clock is ahead of ours, so a fee change announced on the live network may be missing.");
+  } else if (at !== null && now - at > READING_MAX_AGE) {
+    msgs.push('This reading is old, so a fee change announced since then may be missing.');
+  }
+  if (!msgs.length && (d.stale === true || d.synced === false)) {
+    msgs.push('This node is not fully synced, so an announced fee change may be missing.');
+  }
+  return msgs;
+}
 function seq(atoms){
-  const v = Number(atoms) / 1e8;
+  const n = asNum(atoms);
+  if (n === null) return '';
+  const v = n / 1e8;
   if (v >= 1e6) return (v/1e6).toFixed(2).replace(/\.?0+$/,'') + 'M';
   if (v >= 1e3) return Math.round(v).toLocaleString('en-US');
   return v.toLocaleString('en-US', {maximumFractionDigits: 2});
 }
-const pct = x => (x*100).toFixed(x >= 0.1 ? 1 : 2) + '%';
-const feePct = bp => (bp/100).toFixed(2).replace(/\.?0+$/,'') + '%';
+const pct = x => {
+  const n = asNum(x);
+  if (n === null) return '';
+  return (n*100).toFixed(n >= 0.1 ? 1 : 2) + '%';
+};
+const feePct = bp => {
+  const n = asNum(bp);
+  if (n === null) return String(bp ?? '');
+  return (n/100).toFixed(2).replace(/\.?0+$/,'') + '%';
+};
 
 // "1,240 blocks (about 20 Aug, 14:05)". A height is a date only by way of the
 // chain's cadence, so say "about" and mean it.
 function whenBinds(blocksAway, blockSeconds){
-  const when = new Date(Date.now() + blocksAway * blockSeconds * 1000);
+  const away = asNum(blocksAway);
+  const every = asNum(blockSeconds);
+  const count = away === null ? 0 : away;
+  const seconds = every !== null && every > 0 ? every : 60;
+  const when = new Date(Date.now() + count * seconds * 1000);
   const day = when.toLocaleDateString('en-GB', {day:'numeric', month:'short'});
   const time = when.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
-  return `${blocksAway.toLocaleString('en-US')} blocks (about ${day}, ${time})`;
+  const label = away === null ? String(blocksAway ?? '') : count.toLocaleString('en-US');
+  return `${label} blocks (about ${day}, ${time})`;
 }
 
 // "12 minutes ago". Block times come from the chain; a clock slightly ahead of
@@ -255,7 +347,9 @@ function ago(unix){
 }
 // "about 8 hours": how long a run of blocks takes at the chain's cadence.
 function blocksSpan(blocks, blockSeconds){
-  const s = blocks * blockSeconds;
+  const n = asNum(blocks) ?? 0;
+  const every = asNum(blockSeconds);
+  const s = n * (every !== null && every > 0 ? every : 60);
   if (s < 5400) return `about ${Math.round(s / 60)} minutes`;
   if (s < 172800) return `about ${Math.round(s / 3600)} hours`;
   return `about ${Math.round(s / 86400)} days`;
@@ -296,35 +390,67 @@ function policyLine(p){
   return name;
 }
 
+function applyChain(chain){
+  const main = isMainnet(chain);
+  $('intro').textContent = main
+    ? 'Stake the Sequence token (SEQ) with a pool and share the rewards of the blocks it produces. Your coins stay in your wallet, and you can leave at any time.'
+    : 'Stake the Sequence token (tSEQ on this testnet) with a pool and share the rewards of the blocks it produces. Your coins stay in your wallet, and you can leave at any time.';
+  const note = $('network-note');
+  note.hidden = main;
+  note.textContent = main ? '' : 'Testnet only; assets carry no value.';
+}
+
 function render(){
   if (!DATA) return;
   const d = DATA, pools = d.pools || [];
-  const others = Math.max(0, (d.stakers ?? 0) - (d.declared_pools ?? 0));
+  const ticker = tickerOf(d.chain);
+  const others = Math.max(0, (asNum(d.stakers) ?? 0) - (asNum(d.declared_pools) ?? 0));
+  applyChain(d.chain);
+
+  const warnings = syncWarnings(d);
+  $('sync').innerHTML = !warnings.length ? '' :
+    `<div class="syncwarn"><h3>This board may be behind the network</h3><ul>` +
+    warnings.map(m => `<li>${esc(m)}</li>`).join('') +
+    `</ul><p>Do not treat a missing fee-change notice as an all-clear until this clears.</p></div>`;
 
   $('stats').innerHTML = [
-    ['Pools', String(d.declared_pools ?? pools.length)],
-    ['Network stake', seq(d.network_weight) + ' ' + TICKER],
-    ['Minimum stake', seq(d.min_stake) + ' ' + TICKER],
-    ['Notice period', (d.notice_blocks||0).toLocaleString('en-US') + ' blocks'],
+    ['Pools', numText(d.declared_pools, n => String(Math.round(n))) || String(pools.length)],
+    ['Network stake', numText(d.network_weight, seq) + ' ' + ticker],
+    ['Minimum stake', numText(d.min_stake, seq) + ' ' + ticker],
+    ['Notice period', intText(d.notice_blocks || 0) + ' blocks'],
   ].map(([k,v]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('');
-  $('notice-inline').textContent = (d.notice_blocks||0).toLocaleString('en-US');
-  if (d.window) $('window-inline').textContent = d.window.toLocaleString('en-US');
+  $('notice-inline').textContent = intText(d.notice_blocks || 0);
+  const windowBlocks = asNum(d.window);
+  if (windowBlocks !== null) $('window-inline').textContent = Math.round(windowBlocks).toLocaleString('en-US');
 
   // The board lists pools: signers that committed a payout policy. The feed
   // carries every signer so a wallet can look up whichever one its stake is
   // lent to; the page shows only those that declared.
   const declared = pools.filter(p => p.declared !== false);
 
+  // Two signers can share an opening of twelve hex characters. Count every
+  // signer the feed returned, declared or not, and say so wherever that
+  // opening is shown.
+  const prefixCounts = {};
+  for (const p of pools) {
+    const pre = String(p.signer || '').slice(0, KEY_EDGE);
+    if (pre.length === KEY_EDGE) prefixCounts[pre] = (prefixCounts[pre] || 0) + 1;
+  }
+  const sharedOpening = k => (prefixCounts[String(k || '').slice(0, KEY_EDGE)] || 0) > 1;
+
   // Announced changes still inside their notice window go above the table:
-  // they are what the notice period exists for.
+  // they are what the notice period exists for. The full key is in the notice
+  // itself, so a reader does not have to open the row to see which pool it is.
   const changing = declared.filter(p => (p.policy_pending||[]).length);
   $('pending').innerHTML = !changing.length ? '' :
     `<div class="notice"><h3>Announced changes</h3><ul>` +
     changing.map(p => (p.policy_pending||[]).map(q =>
-      `<li><span class="key">${esc(shortKey(p.signer))}</span> switches to
+      `<li><span class="key">${esc(keyLabel(p.signer))}</span> switches to
        <strong>${esc(policyLine(q))}</strong> in
-       <span class="cd">${esc(whenBinds(q.blocks_away, d.block_seconds||60))}</span>.
-       ${p.delegators ? `${p.delegators} delegator${p.delegators === 1 ? '' : 's'} can leave before then.` : ''}</li>`
+       <span class="cd">${esc(whenBinds(q.blocks_away, asNum(d.block_seconds) ?? 60))}</span>.
+       ${p.delegators ? `${esc(numText(p.delegators))} delegator${asNum(p.delegators) === 1 ? '' : 's'} can leave before then.` : ''}
+       <div class="fullkey">${esc(p.signer)}</div>
+       ${sharedOpening(p.signer) ? `<div>Another signer opens with the same characters. Compare the full key before you leave or stay.</div>` : ''}</li>`
     ).join('')).join('') +
     `</ul></div>`;
 
@@ -356,8 +482,8 @@ function render(){
     // Production in words: a verdict, when the pool last produced a block, and
     // the blocks it produced over the window against the number its stake was owed.
     const state = production(p);
-    const win = (d.window || 0).toLocaleString('en-US');
-    const winSpan = blocksSpan(d.window || 0, d.block_seconds || 60);
+    const win = esc(intText(d.window || 0));
+    const winSpan = blocksSpan(asNum(d.window) ?? 0, asNum(d.block_seconds) ?? 60);
     const prodBadge = {
       due: '<span class="badge">Not yet due</span>',
       ok: '<span class="badge b-ok">On target</span>',
@@ -365,55 +491,60 @@ function render(){
       quiet: '<span class="badge">No block yet</span>',
       stopped: '<span class="badge b-bad">Not producing</span>',
     }[state];
-    const expected = Math.round(p.blocks_expected);
+    const expected = esc(numText(p.blocks_expected, n => String(Math.round(n))));
+    const produced = esc(numText(p.blocks_produced));
+    const lastSeen = asNum(p.last_block_time);
     const prodCounts = state === 'due' ? '' : state === 'stopped'
       ? `<div class="small">No block in the last ${win} blocks (${esc(winSpan)}), where its stake was owed about
          ${expected}. Delegating here earns nothing until it produces again.</div>`
       : state === 'quiet'
       ? `<div class="muted small">No block in the last ${win} blocks; its stake was owed fewer than ${STOPPED_AFTER}
          in that time, so this is not yet a sign of trouble.</div>`
-      : (p.last_block_time ? `<div class="small">Last block ${esc(ago(p.last_block_time))}</div>` : '') +
-        `<div class="muted small">${p.blocks_produced} of the last ${win} blocks, about ${expected} expected</div>`;
+      : (lastSeen !== null ? `<div class="small">Last block ${esc(ago(lastSeen))}</div>` : '') +
+        `<div class="muted small">${produced} of the last ${win} blocks, about ${expected} expected</div>`;
     const flags =
       (!p.eligible ? '<span class="badge b-bad">Below minimum stake</span>' : '') +
       (!p.committee_ready ? '<span class="badge b-bad">Cannot certify blocks</span>' : '') +
+      (sharedOpening(p.signer) ? '<span class="badge b-bad">Same opening as another signer. Compare the full key.</span>' : '') +
       ((p.policy_pending||[]).length ? '<span class="badge b-warn">Change announced</span>' : '');
     const open = OPEN === p.signer;
+    const prefix = String(p.signer).slice(0, KEY_EDGE);
+    const suffix = String(p.signer).slice(-KEY_EDGE);
     return `<tr class="row" data-k="${esc(p.signer)}">
-      <td data-l="Pool"><span class="key">${esc(shortKey(p.signer))}</span>${flags ? `<div>${flags}</div>` : ''}</td>
+      <td data-l="Pool"><span class="key">${esc(keyLabel(p.signer))}</span>${flags ? `<div>${flags}</div>` : ''}</td>
       <td data-l="Payout"><span class="mode">${esc(modeName(pol))}</span></td>
       <td data-l="Fee" class="num">${esc(feeText(pol))}</td>
-      <td data-l="Stake" class="num">${seq(p.weight)}<div class="meter"><i style="width:${Math.min(100,p.network_share*100)}%"></i></div>
-          <span class="muted small">${pct(p.network_share)} of network</span></td>
-      <td data-l="Delegated" class="num">${seq(p.delegated_weight)}</td>
-      <td data-l="Delegators" class="num">${p.delegators}</td>
+      <td data-l="Stake" class="num">${esc(numText(p.weight, seq))}<div class="meter"><i style="width:${meterPct(p.network_share)}%"></i></div>
+          <span class="muted small">${esc(pct(p.network_share) || numText(p.network_share))} of network</span></td>
+      <td data-l="Delegated" class="num">${esc(numText(p.delegated_weight, seq))}</td>
+      <td data-l="Delegators" class="num">${esc(numText(p.delegators))}</td>
       <td data-l="Production">${prodBadge}${prodCounts}</td>
     </tr>` + (!open ? '' : `<tr class="detail"><td colspan="7"><div class="dgrid">
       <div><h4>Pool key</h4><pre class="hex">${esc(p.signer)}</pre></div>
       ${state === 'stopped'
         ? `<div><h4>Delegate</h4><p>Not offered. This pool has produced no block in the last ${win} blocks
            (${esc(winSpan)}), so weight lent to it earns nothing until it produces again.</p></div>`
-        : `<div><h4>Delegate</h4><p>From the web wallet: <strong>More &rarr; Stake</strong>, then <span class="key">Pool ${esc(shortKey(p.signer))}</span>.</p>
-           <p>From a node:</p><pre>sequentia-cli -rpcwallet=&lt;wallet&gt; delegatestake "${esc(p.signer)}"</pre></div>`}
+        : `<div><h4>Delegate</h4><p>From the web wallet: <strong>More &rarr; Stake</strong>, then the pool whose key starts with <span class="key">${esc(prefix)}</span> and ends with <span class="key">${esc(suffix)}</span>. The opening characters alone do not identify a pool.</p>
+           <p>From a node, the full key:</p><pre>sequentia-cli -rpcwallet=&lt;wallet&gt; delegatestake "${esc(p.signer)}"</pre></div>`}
       <div><h4>Last block</h4>${p.last_block_height
-        ? `<p>Height ${p.last_block_height.toLocaleString('en-US')}, ${esc(ago(p.last_block_time))}.</p>`
+        ? `<p>Height ${esc(intText(p.last_block_height))}${asNum(p.last_block_time) !== null ? `, ${esc(ago(asNum(p.last_block_time)))}` : ''}.</p>`
         : `<p class="muted">None in the last ${win} blocks.</p>`}</div>
       <div><h4>Payout in force</h4>${pol
-        ? `<p><span class="mode">${esc(policyLine(pol))}</span>, binding since height ${pol.activation.toLocaleString('en-US')}.</p>`
+        ? `<p><span class="mode">${esc(policyLine(pol))}</span>, binding since height ${esc(intText(pol.activation))}.</p>`
           + (pol.payout_script ? `<pre class="hex">${esc(pol.payout_script)}</pre>` : '')
         : '<p>None. The operator keeps every reward.</p>'}
         <p class="muted small">Node's description: ${esc(p.payout)}</p></div>
       <div><h4>Announced change</h4>${(p.policy_pending||[]).length
         ? (p.policy_pending||[]).map(q => `<p><span class="mode">${esc(policyLine(q))}</span> from height
-            ${q.activation.toLocaleString('en-US')}, in ${esc(whenBinds(q.blocks_away, d.block_seconds||60))}.</p>`).join('')
+            ${esc(intText(q.activation))}, in ${esc(whenBinds(q.blocks_away, asNum(d.block_seconds) ?? 60))}.</p>`).join('')
         : '<p class="muted">None.</p>'}</div>
       ${pol && pol.mode === 'split' ? `<div><h4>Unclaimed pot</h4>${
         Object.keys(p.pot||{}).length
-          ? Object.entries(p.pot).map(([a,v]) => `<p>${esc(String(v))} of asset <span class="key">${esc(shortKey(a))}</span></p>`).join('')
-            + `<p class="muted small">${p.pot_outputs||0} pot output${(p.pot_outputs||0) === 1 ? '' : 's'}. Anyone can pay it out with
+          ? Object.entries(p.pot).map(([a,v]) => `<p>${esc(String(v))} of asset <span class="key">${esc(keyLabel(a))}</span></p>`).join('')
+            + `<p class="muted small">${esc(numText(p.pot_outputs || 0))} pot output${(asNum(p.pot_outputs) ?? 0) === 1 ? '' : 's'}. Anyone can pay it out with
                <code>claimpoolrewards</code>. Claim before leaving.</p>`
           : '<p class="muted">Empty.</p>'}</div>` : ''}
-      <div><h4>Stake</h4><p>${seq(p.own_weight)} ${TICKER} own, ${seq(p.delegated_weight)} ${TICKER} delegated.</p></div>
+      <div><h4>Stake</h4><p>${esc(numText(p.own_weight, seq))} ${esc(ticker)} own, ${esc(numText(p.delegated_weight, seq))} ${esc(ticker)} delegated.</p></div>
       </div></td></tr>`);
   }).join('');
 
@@ -426,12 +557,13 @@ function render(){
     th.classList.toggle('asc', th.dataset.sort === SORT.key && !SORT.desc);
   });
 
-  const at = new Date((d.generated_at||Date.now()/1000)*1000);
+  const readAt = asNum(d.generated_at);
+  const at = new Date((readAt || Date.now()/1000)*1000);
   $('status').className = 'status';
   const stopped = sorted.filter(p => production(p) === 'stopped').length;
   $('status').textContent = `${sorted.length} pool${sorted.length === 1 ? '' : 's'}, ` +
     (stopped ? `${stopped} of them not producing, ` : '') + `${others} other staker${others === 1 ? '' : 's'} ` +
-    `producing for themselves. Height ${(d.height||0).toLocaleString('en-US')}, read at ${at.toLocaleTimeString('en-GB')}. ` +
+    `producing for themselves. Height ${(asNum(d.height) || 0).toLocaleString('en-US')}, read at ${at.toLocaleTimeString('en-GB')}. ` +
     `Click a pool for its key, its commitment and its pot.`;
 }
 
@@ -452,7 +584,9 @@ async function load(){
     if(j.error) throw new Error(j.error);
     DATA = j; render();
   }catch(e){
-    // A stale board beats an empty one, as long as it says it is stale.
+    // Keep the last payload. Render it again so the staleness banner is
+    // judged against the clock now, not against the clock when it was fetched.
+    if (DATA) render();
     $('status').className = 'status err';
     $('status').textContent = DATA
       ? 'Could not refresh (' + e.message + '). Showing the last reading.'
