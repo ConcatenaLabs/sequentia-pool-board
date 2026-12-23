@@ -11,9 +11,9 @@ Two files, no build step, and no dependencies outside the Python standard librar
 - [`index.html`](index.html) — the whole page. Inline CSS and JS, no external assets,
   styled to match the rest of the site.
 - [`pool-board-server.py`](pool-board-server.py) — the one thing a static page cannot do,
-  which is read a node. Serves `listpools` as `GET /pools.json` (also accepted as
-  `/pools/pools.json`), cached, plus the page itself at `/` and a `/healthz` liveness
-  check that never touches the node.
+  which is read a node. Serves `listpools` and the node's sync status as `GET /pools.json`
+  (also accepted as `/pools/pools.json`), cached, plus the page itself at `/` and a
+  `/healthz` liveness check that never touches the node.
 
 ## What it is for
 
@@ -45,14 +45,29 @@ for is the reward, and that trust rests on three things being visible:
    listed below every pool that is, and not offered as a place to delegate, because weight
    lent to it earns nothing.
 
+A pool is named by the first and last twelve characters of its key in the table, and by the
+full key in an announced-change notice and when its row is open. The opening characters
+alone do not identify a pool.
+
 ## The feed
 
-`pool-board-server.py` is deliberately **not** an RPC proxy. It exposes exactly one fixed
-query (`listpools` with parameters this repo chooses), no caller-supplied method or parameter
-reaches the node, no node URL, credential, or stack trace reaches a caller, and there is no
-wallet in the picture. It also caches behind a single lock, because a public board is polled by every
-viewer at once while `listpools` walks the whole stake registry: a crowd arriving together
-costs the node one call, not one each.
+`pool-board-server.py` is deliberately **not** an RPC proxy. It exposes two fixed
+queries (`listpools` and `getblockchaininfo`, with parameters this repo chooses), no
+caller-supplied method or parameter reaches the node, no node URL, credential, or stack
+trace reaches a caller, and there is no wallet in the picture. `getblockchaininfo` tells
+the page which chain the node is on, so the token is SEQ on Sequentia mainnet and tSEQ on
+every other chain, and whether that node is actually at the live tip. A node that is still
+downloading blocks, behind the headers it has seen, whose pool list does not match that
+tip, or sitting on an old tip is called out on the page, because a fee-change notice is
+only useful if the reading is current. A tip or a reading stamped more than two hours
+ahead of the clock is called out the same way.
+
+The answer is cached. A crowd of viewers costs the node one refresh, not one each. Readers
+who have nothing cached wait for that refresh and share its result, including a failure,
+and a viewer who already has a recent answer does not wait while it runs. The cache lock
+is not held across the node call, and the age of the cached answer follows a monotonic
+clock. Request workers are capped. Shutdown waits for workers already running, and each
+connection is closed after one response, so idle clients cannot pile up threads.
 
 ```
 SEQ_RPC_COOKIE=/root/sequentia/pool-board-node/testnet3/.cookie \
@@ -69,6 +84,7 @@ SEQ_POOLS_PORT=8091 python3 pool-board-server.py
 | `SEQ_POOLS_PORT` | `8091` | local listen port |
 | `SEQ_POOLS_BIND` | `127.0.0.1` | listen address; keep it loopback behind a front-end |
 | `SEQ_POOLS_PAGE` | *(this directory)* | where `index.html` lives, so the server can serve it too |
+| `SEQ_POOLS_WORKERS` | `32` | maximum concurrent request workers |
 
 The node it reads must be **Sequentia Core 24.3.0 or later**, the release `listpools`
 first shipped in.
@@ -117,8 +133,10 @@ as a half-drawn board and reports nowhere. Add a case to its fixture whenever a 
 state is added to the page.
 
 The Python tests cover the routes, the cache (including that a burst of concurrent viewers costs one
-upstream call), error handling, that no caller input can reach the node and no internal detail
-can leak to callers, and that the feed carries every field [`index.html`](index.html) renders.
+refresh, that readers of a cold cache share a failure instead of each calling the node, and that a
+reader is not held behind a refresh already in flight), error handling, that no
+caller input can reach the node and no internal detail can leak to callers, the chain sync fields,
+the worker cap, shutdown draining the workers already running, and that the feed carries every field [`index.html`](index.html) renders.
 If the node's `listpools` RPC gains or renames a field, update the sample payload in
 [`test_pool_board_server.py`](test_pool_board_server.py) and [`index.html`](index.html)
 together so a mismatch fails the test rather than silently emptying a column on a public page.
