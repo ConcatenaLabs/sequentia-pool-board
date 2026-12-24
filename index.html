@@ -1274,7 +1274,6 @@
     </a>
     <nav class="seq-topbar-nav" aria-label="Sequentia ecosystem">
       <a class="seq-topbar-link" href="/wallet/">Wallet</a>
-      <a class="seq-topbar-link" href="/dex/">SeqDEX</a>
       <a class="seq-topbar-link" href="/pools/" aria-current="page">Pools</a>
       <a class="seq-topbar-link" href="/explorer/">Explorer</a>
       <a class="seq-topbar-link" href="/faucet" id="nav-faucet">Faucet</a>
@@ -1387,7 +1386,6 @@
     <div class="foot-links">
       <a href="/">Home</a>
       <a href="/wallet/">Wallet</a>
-      <a href="/dex/">SeqDEX</a>
       <a href="/explorer/">Explorer</a>
       <a href="/faucet" id="foot-faucet">Faucet</a>
       <a href="/download/core/">Sequentia Core</a>
@@ -3048,9 +3046,8 @@ function renderWalletChrome() {
       (liqTxt ? 'Wallet holds ' + liqTxt + ' and 0 bonded stake. ' : '') +
       'Register a staking output (any amount) in your wallet Stake tab before delegating to a pool. Your coins never leave your wallet.'));
     actions.appendChild(makeLink('/wallet/', 'Open Web Wallet ↗', 'btn btn-primary', false));
-    if (liquid !== null && liquid === 0n) {
-      if (!mainChain) actions.appendChild(makeLink('/faucet', 'Get Free tSEQ from Faucet ↗', 'btn', false));
-      actions.appendChild(makeLink('/dex/', 'Buy ' + ticker + ' on SeqDEX ↗', 'btn', false));
+    if (liquid !== null && liquid === 0n && !mainChain) {
+      actions.appendChild(makeLink('/faucet', 'Get Free tSEQ from Faucet ↗', 'btn', false));
     }
   } else {
     title.appendChild(domEl('span', '', 'Wallet connected · Ready to delegate'));
@@ -3129,7 +3126,7 @@ function applyChain(chain) {
   if (s1s) {
     setChildren(s1s, [
       main
-        ? makeLink('/dex/', 'Acquire SEQ on SeqDEX ↗', '', false)
+        ? makeLink('/wallet/', 'Open Web Wallet ↗', '', false)
         : makeLink('/faucet', 'Claim free tSEQ from Faucet ↗', '', false),
     ]);
   }
