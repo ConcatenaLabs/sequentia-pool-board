@@ -74,7 +74,64 @@
   .modes td{padding:10px 12px;vertical-align:top;color:var(--dim)} .modes td:first-child{color:#fff;font-weight:600;white-space:nowrap}
   footer{margin-top:40px;border-top:1px solid var(--line);padding-top:20px;color:var(--faint);font-size:13px}
 
+  /* Ecosystem economics & staker APY section */
+  .econ{margin-top:36px}
+  .econ-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;margin:0 0 12px}
+  .econ-head h2{margin:0}
+  .econ-head-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+  .econ-head-left .badge{margin:0}
+  .econ-meta{color:var(--faint);font-size:13px}
+  .econ-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+  .econ-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:0}
+  .econ-card-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+  .econ-label{color:var(--dim);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .econ-apy-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:14px}
+  .econ-apy-big{font-size:32px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;color:var(--amber)}
+  .econ-apy-sec{font-size:26px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums;color:#fff}
+  .econ-metric-k{color:var(--dim);font-size:12px;margin-bottom:4px}
+  .econ-metric-sub{color:var(--faint);font-size:12px;margin-top:3px;font-variant-numeric:tabular-nums}
+  .econ-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .econ-chip{display:inline-flex;align-items:center;gap:6px;background:#12161b;border:1px solid var(--line);
+             border-radius:8px;padding:5px 10px;font-size:12px;color:var(--dim)}
+  .econ-chip strong{color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums}
+  .econ-sim-note{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:12px;color:var(--dim);
+                 display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  .econ-sim-note .badge{margin:0}
+  .econ-kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+  .econ-kv-v{font-size:20px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .econ-panel{margin-bottom:14px}
+  .econ-panel h3{margin:0;font-size:16px}
+  .econ-panel-sub{color:var(--dim);font-size:13px;margin:4px 0 14px}
+  .econ-assets{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}
+  .econ-asset{background:#12161b;border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+  .econ-asset-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
+  .econ-asset-sym{font-weight:600;color:#fff;font-size:14px}
+  .econ-asset-top .badge{margin:0}
+  .econ-asset-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--dim);margin-top:4px}
+  .econ-asset-val{color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+  .econ-asset-val.has-pending{color:var(--amber)}
+  .econ-asset-native{color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums;margin-top:2px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .econ-subhead{color:var(--dim);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 8px}
+  .econ-tx-list{border:1px solid var(--line);border-radius:10px;background:#12161b;overflow:hidden}
+  .econ-tx-row{display:grid;grid-template-columns:minmax(58px,.55fr) minmax(105px,.95fr) minmax(135px,1.15fr) minmax(68px,.6fr) minmax(175px,1.35fr) minmax(145px,1.05fr);
+               gap:8px 16px;align-items:center;padding:9px 12px;border-bottom:1px solid #1c2027;font-size:13px}
+  .econ-tx-row:last-child{border-bottom:0}
+  .econ-tx-hdr{color:var(--dim);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:#0f1216}
+  .econ-tx-btc{grid-template-columns:minmax(78px,.8fr) minmax(110px,1.1fr) minmax(84px,.8fr) minmax(90px,.9fr) minmax(130px,1.3fr)}
+  .econ-tx-cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .econ-tx-num{text-align:right;font-variant-numeric:tabular-nums}
+  .econ-tx-row .badge{margin:0}
+  .econ-btc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+  .econ-btc-stat{background:#12161b;border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+  .econ-btc-stat .econ-kv-v{font-size:17px;white-space:normal;overflow-wrap:anywhere}
+  .econ-empty{color:var(--faint);font-size:13px;padding:10px 12px;background:#12161b;border:1px solid var(--line);border-radius:10px}
+  .econ-degraded{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:14px;color:var(--dim);font-size:14px}
+  .econ-degraded .badge{margin:0 8px 0 0}
+
   /* Phone: the table becomes a list of cards, each cell labelled. */
+  @media (max-width:860px){
+    .econ-hero{grid-template-columns:1fr}
+  }
   @media (max-width:720px){
     .wrap{padding:24px 16px 48px}
     table{font-size:14px} thead{display:none}
@@ -88,6 +145,11 @@
     .modes tr:last-child{border-bottom:0}
     .modes td{display:block;padding:2px 12px;white-space:normal}
     .modes td[data-l]::before{content:attr(data-l) ": ";color:var(--faint)}
+    .econ-kv-grid{grid-template-columns:1fr}
+    .econ-tx-hdr{display:none}
+    .econ-tx-row,.econ-tx-btc{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:10px 12px}
+    .econ-tx-num{text-align:left}
+    .econ-tx-cell[data-l]::before{content:attr(data-l);display:block;color:var(--faint);font-size:10px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
   }
 </style></head><body><div class="wrap">
 
@@ -117,6 +179,8 @@
     </table>
   </div>
   <p class="status" id="status">Loading…</p>
+
+  <section id="economics" class="econ" hidden></section>
 
   <h2>How delegation works</h2>
   <div class="cards">
@@ -223,8 +287,17 @@ sequentia-cli -rpcwallet=&lt;wallet&gt; undelegatestake</pre>
 // The board renders one RPC, listpools, and keeps no state of its own beyond
 // the sort order and which row is expanded.
 const FEED = '/pools/pools.json';
+const ECONOMICS_FEED = '/pools/economics.json';
 const REFRESH_MS = 30000;
-let DATA = null, SORT = {key:'weight', desc:true}, OPEN = null;
+const ECON_TIMEOUT_MS = 15000;
+const ECON_STALE_SEC = 600;
+const ECON_FAIL_STALE_AFTER = 2;
+const TXID_RE = /^[0-9a-f]{64}$/i;
+const SEQ_EXPLORER_TX = 'https://sequentiatestnet.com/explorer/tx/';
+const BTC_TESTNET4_TX = 'https://mempool.space/testnet4/tx/';
+const FEE_ASSETS = ['USDX', 'EURX', 'GOLD', 'SILVR', 'OILX', 'tSEQ'];
+let DATA = null, ECON = null, SORT = {key:'weight', desc:true}, OPEN = null;
+let econReqId = 0, econAbort = null, econFailCount = 0;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -565,6 +638,9 @@ function render(){
     (stopped ? `${stopped} of them not producing, ` : '') + `${others} other staker${others === 1 ? '' : 's'} ` +
     `producing for themselves. Height ${(asNum(d.height) || 0).toLocaleString('en-US')}, read at ${at.toLocaleTimeString('en-GB')}. ` +
     `Click a pool for its key, its commitment and its pot.`;
+  if (ECON) {
+    try { renderEconomics(); } catch (_e) {}
+  }
 }
 
 document.querySelectorAll('th[data-sort]').forEach(th => {
@@ -593,7 +669,585 @@ async function load(){
       : 'Could not reach the pool feed (' + e.message + ').';
   }
 }
+
+function isValidTxid(v){
+  return typeof v === 'string' && TXID_RE.test(v);
+}
+function shortTxid(txid){
+  return txid.slice(0, 8) + '…' + txid.slice(-8);
+}
+function fmtApy(v){
+  const n = asNum(v);
+  if (n === null) return 'n/a';
+  if (n > 0 && n < 0.005) return '<0.01%';
+  return n.toFixed(2) + '%';
+}
+function fmtUsd(v){
+  const n = asNum(v);
+  if (n === null) return 'n/a';
+  if (n === 0) return '$0.00';
+  if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e4) return '$' + Math.round(n).toLocaleString('en-US');
+  if (n > 0 && n < 0.01) return '<$0.01';
+  return '$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+function fmtPrice(v){
+  const n = asNum(v);
+  if (n === null) return 'n/a';
+  return '$' + n.toFixed(4);
+}
+function fmtTseqUnits(v){
+  const n = asNum(v);
+  if (n === null) return 'n/a';
+  if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (n >= 1e3) return Math.round(n).toLocaleString('en-US');
+  return n.toLocaleString('en-US', {maximumFractionDigits: 2});
+}
+function fmtAssetAmt(v){
+  const n = asNum(v);
+  if (n === null) return '0';
+  if (n === 0) return '0';
+  if (n >= 1e3) return n.toLocaleString('en-US', {maximumFractionDigits: 2});
+  if (n >= 1) return n.toLocaleString('en-US', {maximumFractionDigits: 4});
+  if (n >= 0.001) return n.toFixed(5).replace(/\.?0+$/, '');
+  return n.toFixed(8).replace(/\.?0+$/, '');
+}
+function fmtSats(v){
+  const n = asNum(v);
+  if (n === null) return 'n/a';
+  return Math.round(n).toLocaleString('en-US') + ' sats';
+}
+function dripStatusInfo(status){
+  if (status === 'active') return {text: 'Active', cls: 'badge b-ok'};
+  if (status === 'awaiting_funding') return {text: 'Awaiting funding', cls: 'badge b-warn'};
+  if (status === 'not_whitelisted') return {text: 'Not whitelisted', cls: 'badge'};
+  if (status === 'not_accepted_by_node') return {text: 'Node paused', cls: 'badge b-warn'};
+  return {text: typeof status === 'string' && status ? status : 'Unknown', cls: 'badge'};
+}
+function dripSourceInfo(sources){
+  if (!sources || typeof sources !== 'object') return {label: 'Block fee', simulated: false};
+  const keys = Object.keys(sources);
+  if (!keys.length) return {label: 'Block fee', simulated: false};
+  const names = {
+    seqdex_5bps: 'SeqDEX 0.05%',
+    levo_real_400bps: 'Levo 4.0%',
+    levo_simulated_400bps: 'Simulated Levo',
+    base_tx_fees: 'Base Tx Fees',
+  };
+  const simulated = keys.includes('levo_simulated_400bps');
+  return {label: keys.map(k => Object.hasOwn(names, k) ? names[k] : k).join(', '), simulated};
+}
+
+function isSimulatedSourceKey(k){
+  return k === 'levo_simulated_400bps' || k.includes('levo_sim');
+}
+
+function pendingRealUsd(pInfo){
+  if (!pInfo || typeof pInfo !== 'object') return 0;
+  const direct = asNum(pInfo.real_usd);
+  if (direct !== null) return Math.max(0, direct);
+  const realAtomsDirect = asNum(pInfo.real_atoms);
+  if (realAtomsDirect !== null) {
+    if (realAtomsDirect <= 0) return 0;
+    const rawUsd = asNum(pInfo.usd) ?? 0;
+    const totAtoms = asNum(pInfo.atoms) !== null
+      ? asNum(pInfo.atoms)
+      : (asNum(pInfo.amount) !== null ? asNum(pInfo.amount) * 1e8 : null);
+    if (totAtoms !== null && totAtoms > 0) return Math.max(0, rawUsd * Math.min(1, realAtomsDirect / totAtoms));
+    return Math.max(0, rawUsd);
+  }
+  const bySrc = pInfo.by_source_atoms;
+  if (bySrc && typeof bySrc === 'object') {
+    let realAtoms = 0, allAtoms = 0;
+    for (const k of Object.keys(bySrc)) {
+      const a = asNum(bySrc[k]);
+      if (a === null || a <= 0) continue;
+      allAtoms += a;
+      if (!isSimulatedSourceKey(k)) realAtoms += a;
+    }
+    if (allAtoms <= 0) return 0;
+    const rawUsd = asNum(pInfo.usd) ?? 0;
+    if (realAtoms === allAtoms) return Math.max(0, rawUsd);
+    return Math.max(0, rawUsd * (realAtoms / allAtoms));
+  }
+  return Math.max(0, asNum(pInfo.usd) ?? 0);
+}
+
+function isEconStale(e){
+  if (econFailCount >= ECON_FAIL_STALE_AFTER) return true;
+  if (!e || typeof e !== 'object') return false;
+  const gen = asNum(e.generated_at);
+  if (gen === null) return false;
+  const now = Date.now() / 1000;
+  return (now - gen > ECON_STALE_SEC) || (gen - now > MAX_FUTURE_SKEW);
+}
+
+function btcBatchStatusInfo(status){
+  const raw = typeof status === 'string' && status ? status : 'unknown';
+  if (raw === 'confirmed') return {text: 'Paid (confirmed)', cls: 'badge b-ok', paid: true};
+  if (raw === 'sent') return {text: 'Paid (sent)', cls: 'badge b-warn', paid: true};
+  if (raw === 'sending') return {text: 'Sending', cls: 'badge b-warn', paid: false};
+  if (raw === 'failed' || raw === 'dropped' || raw === 'error') return {text: raw, cls: 'badge b-bad', paid: false};
+  return {text: raw, cls: 'badge', paid: false};
+}
+
+// Pure DOM builder for the economics section: all text goes through textContent
+// and links are created only after strict txid validation (zero innerHTML).
+function domEl(tag, cls, text, label){
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  if (label && typeof node.setAttribute === 'function') node.setAttribute('data-l', label);
+  return node;
+}
+function txLinkNode(txid, baseUrl){
+  if (isValidTxid(txid)) {
+    const a = document.createElement('a');
+    a.className = 'mono';
+    a.href = baseUrl + txid;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = txid;
+    a.textContent = shortTxid(txid);
+    return a;
+  }
+  return domEl('span', 'mono muted', txid ? 'invalid txid' : 'n/a');
+}
+
+function buildDripsListNode(confirmedDrips, showUsd){
+  if (!confirmedDrips.length) {
+    return domEl('div', 'econ-empty', 'No confirmed coinbase fee drips recorded yet.');
+  }
+  const list = domEl('div', 'econ-tx-list');
+  const hdr = domEl('div', 'econ-tx-row econ-tx-hdr');
+  ['Asset', 'Source', 'Amount', 'USD', 'Block', 'Txid'].forEach((label, idx) => {
+    hdr.appendChild(domEl('div', 'econ-tx-cell' + (idx === 2 || idx === 3 ? ' econ-tx-num' : ''), label));
+  });
+  list.appendChild(hdr);
+
+  confirmedDrips.forEach(d => {
+    const row = domEl('div', 'econ-tx-row');
+    const assetCell = domEl('div', 'econ-tx-cell', undefined, 'Asset');
+    assetCell.appendChild(domEl('strong', '', String(d.asset || 'n/a')));
+    row.appendChild(assetCell);
+
+    const src = dripSourceInfo(d.sources);
+    const srcCell = domEl('div', 'econ-tx-cell', undefined, 'Source');
+    srcCell.appendChild(domEl('span', src.simulated ? 'badge' : 'badge b-ok', src.label));
+    row.appendChild(srcCell);
+
+    row.appendChild(domEl('div', 'econ-tx-cell econ-tx-num mono',
+      fmtAssetAmt(d.amount) + ' ' + String(d.asset || ''), 'Amount'));
+    row.appendChild(domEl('div', 'econ-tx-cell econ-tx-num' + (showUsd ? '' : ' muted'),
+      showUsd ? fmtUsd(d.usd_value) : 'n/a', 'USD'));
+
+    const blkParts = [];
+    const bh = asNum(d.blockheight);
+    if (bh !== null && bh > 0) blkParts.push('#' + Math.round(bh).toLocaleString('en-US'));
+    if (asNum(d.ts) !== null) blkParts.push(ago(d.ts));
+    row.appendChild(domEl('div', 'econ-tx-cell muted small', blkParts.join(' · ') || 'Confirmed', 'Block'));
+
+    const txCell = domEl('div', 'econ-tx-cell', undefined, 'Txid');
+    txCell.appendChild(txLinkNode(d.txid, SEQ_EXPLORER_TX));
+    row.appendChild(txCell);
+    list.appendChild(row);
+  });
+  return list;
+}
+
+function buildBtcPayoutCard(btc){
+  const btcCard = domEl('div', 'econ-card econ-panel');
+  const btcTop = domEl('div', 'econ-card-top');
+  btcTop.appendChild(domEl('h3', '', 'Native Bitcoin L1 staker payouts'));
+  const btcBadges = domEl('div', 'econ-chips');
+  btcBadges.appendChild(domEl('span', 'badge', 'Bitcoin testnet4'));
+  btcBadges.appendChild(domEl('span', btc.enabled ? 'badge b-ok' : 'badge', btc.enabled ? 'Enabled' : 'Disabled'));
+  btcTop.appendChild(btcBadges);
+  btcCard.appendChild(btcTop);
+  btcCard.appendChild(domEl('p', 'econ-panel-sub',
+    'Direct testnet4 BTC (tb1q...) P2WPKH payouts sent on Bitcoin L1 to stakers and delegators.'));
+
+  const btcCaps = btc.caps && typeof btc.caps === 'object' ? btc.caps : {};
+  const btcStats = domEl('div', 'econ-btc-stats');
+  const addBtcStat = (k, v, sub) => {
+    const box = domEl('div', 'econ-btc-stat');
+    box.appendChild(domEl('div', 'econ-metric-k', k));
+    box.appendChild(domEl('div', 'econ-kv-v', v));
+    if (sub) box.appendChild(domEl('div', 'econ-metric-sub', sub));
+    btcStats.appendChild(box);
+  };
+  addBtcStat(
+    'Pending L1 balance',
+    fmtSats(btc.pending_sats ?? 0),
+    asNum(btc.unpayable_sats) && btc.unpayable_sats > 0 ? 'Unpayable: ' + fmtSats(btc.unpayable_sats) : 'Accrued for next batch'
+  );
+  const rollCount = asNum(btc.rollover_recipients) ?? 0;
+  addBtcStat(
+    'Rollover balance',
+    fmtSats(btc.rollover_sats ?? 0),
+    Math.round(rollCount).toLocaleString('en-US') + ' recipient' + (Math.round(rollCount) === 1 ? '' : 's') + ' below min payout'
+  );
+  addBtcStat(
+    'All-time paid',
+    fmtSats(btc.all_time_paid_sats ?? 0),
+    asNum(btc.all_time_fee_sats) !== null ? 'L1 fees: ' + fmtSats(btc.all_time_fee_sats) : ''
+  );
+  addBtcStat(
+    'Max batch cap',
+    fmtSats(btcCaps.max_batch_sats),
+    'Daily cap: ' + fmtSats(btcCaps.max_day_sats) +
+      ' · 24h used: ' + fmtSats(btcCaps.used_24h_sats ?? 0) +
+      (asNum(btcCaps.min_recipient_sats) !== null ? ' · min ' + fmtSats(btcCaps.min_recipient_sats) : '')
+  );
+  btcCard.appendChild(btcStats);
+
+  btcCard.appendChild(domEl('div', 'econ-subhead', 'Recent testnet4 BTC payout batches'));
+  const batches = Array.isArray(btc.recent_batches) ? btc.recent_batches.slice(0, 8) : [];
+  if (!batches.length) {
+    btcCard.appendChild(domEl('div', 'econ-empty',
+      'No testnet4 BTC payout batches sent yet. Payouts batch automatically once recipient shares reach the minimum threshold.'));
+  } else {
+    const blist = domEl('div', 'econ-tx-list');
+    const bhdr = domEl('div', 'econ-tx-row econ-tx-hdr econ-tx-btc');
+    ['Status', 'Amount', 'Recipients', 'Time', 'Testnet4 txid'].forEach((label, idx) => {
+      bhdr.appendChild(domEl('div', 'econ-tx-cell' + (idx === 1 || idx === 2 ? ' econ-tx-num' : ''), label));
+    });
+    blist.appendChild(bhdr);
+
+    batches.forEach(b => {
+      if (!b || typeof b !== 'object') return;
+      const brow = domEl('div', 'econ-tx-row econ-tx-btc');
+      const stInfo = btcBatchStatusInfo(b.status);
+      const stCell = domEl('div', 'econ-tx-cell', undefined, 'Status');
+      stCell.appendChild(domEl('span', stInfo.cls, stInfo.text));
+      brow.appendChild(stCell);
+
+      brow.appendChild(domEl('div', 'econ-tx-cell econ-tx-num mono', fmtSats(b.total_sats ?? 0), 'Amount'));
+      const rCount = asNum(b.recipient_count);
+      brow.appendChild(domEl('div', 'econ-tx-cell econ-tx-num',
+        rCount !== null ? Math.round(rCount).toLocaleString('en-US') : 'n/a', 'Recipients'));
+
+      const tParts = [];
+      const bbh = asNum(b.blockheight);
+      if (bbh !== null && bbh > 0) tParts.push('#' + Math.round(bbh).toLocaleString('en-US'));
+      if (asNum(b.ts) !== null) tParts.push(ago(b.ts));
+      brow.appendChild(domEl('div', 'econ-tx-cell muted small', tParts.join(' · ') || 'n/a', 'Time'));
+
+      const btxCell = domEl('div', 'econ-tx-cell', undefined, 'Testnet4 txid');
+      if (stInfo.paid) {
+        btxCell.appendChild(txLinkNode(b.txid, BTC_TESTNET4_TX));
+      } else {
+        btxCell.appendChild(domEl('span', 'mono muted', 'not broadcast'));
+      }
+      brow.appendChild(btxCell);
+      blist.appendChild(brow);
+    });
+    btcCard.appendChild(blist);
+  }
+  return btcCard;
+}
+
+function renderEconomics(){
+  const sec = $('economics');
+  if (!sec || typeof document.createElement !== 'function') return;
+  const e = ECON;
+  if (!e || typeof e !== 'object' || (!e.real_apy_pct && !e.price_status && !e.staking)) {
+    sec.hidden = true;
+    if (typeof sec.replaceChildren === 'function') sec.replaceChildren();
+    return;
+  }
+
+  sec.hidden = false;
+  const frag = document.createElement('div');
+  const stale = isEconStale(e);
+  const priceOk = e.price_status === 'ok';
+
+  const head = domEl('div', 'econ-head');
+  const headLeft = domEl('div', 'econ-head-left');
+  headLeft.appendChild(domEl('h2', '', 'Ecosystem economics & staker APY'));
+  if (stale) headLeft.appendChild(domEl('span', 'badge b-warn', 'Stale feed'));
+  head.appendChild(headLeft);
+  const metaParts = [];
+  const stk = e.staking && typeof e.staking === 'object' ? e.staking : null;
+  if (stk && asNum(stk.height) !== null) {
+    metaParts.push(stk.height > 0 ? 'Height ' + Math.round(stk.height).toLocaleString('en-US') : 'Height n/a');
+  }
+  if (stk && asNum(stk.stakers) !== null) metaParts.push(Math.round(stk.stakers).toLocaleString('en-US') + ' stakers');
+  if (asNum(e.generated_at) !== null) metaParts.push('Updated ' + ago(e.generated_at));
+  if (metaParts.length) head.appendChild(domEl('div', 'econ-meta', metaParts.join(' · ')));
+  frag.appendChild(head);
+
+  const allDrips = Array.isArray(e.recent_drips) ? e.recent_drips : [];
+  const confirmedDrips = allDrips.filter(d => d && (d.confirmed === true || d.status === 'confirmed')).slice(0, 8);
+  const btc = e.btc_l1_payout && typeof e.btc_l1_payout === 'object' ? e.btc_l1_payout : null;
+
+  if (!priceOk) {
+    const box = domEl('div', 'econ-degraded');
+    box.appendChild(domEl('span', 'badge b-warn', 'Price feed degraded'));
+    box.appendChild(document.createTextNode(
+      'APY and USD fee metrics are paused until live asset pricing recovers. Confirmed coinbase drips, Bitcoin L1 payout status, and staking pool data above remain live.'));
+    frag.appendChild(box);
+
+    const dripsOnlyCard = domEl('div', 'econ-card econ-panel');
+    const dTop = domEl('div', 'econ-card-top');
+    dTop.appendChild(domEl('h3', '', 'Recent confirmed coinbase fee drips'));
+    dTop.appendChild(domEl('span', 'badge', 'USD paused'));
+    dripsOnlyCard.appendChild(dTop);
+    dripsOnlyCard.appendChild(buildDripsListNode(confirmedDrips, false));
+    frag.appendChild(dripsOnlyCard);
+
+    if (btc) frag.appendChild(buildBtcPayoutCard(btc));
+
+    if (typeof sec.replaceChildren === 'function') sec.replaceChildren(frag);
+    else { sec.textContent = ''; sec.appendChild(frag); }
+    return;
+  }
+
+  const real = e.real_apy_pct && typeof e.real_apy_pct === 'object' ? e.real_apy_pct : {};
+  const breakdown = real.breakdown_24h && typeof real.breakdown_24h === 'object' ? real.breakdown_24h : {};
+  const sim = e.simulated_total_apy_pct && typeof e.simulated_total_apy_pct === 'object' ? e.simulated_total_apy_pct : null;
+  const dist24 = e.distributed && e.distributed['24h'] && typeof e.distributed['24h'] === 'object' ? e.distributed['24h'] : {};
+  const dist7d = e.distributed && e.distributed['7d'] && typeof e.distributed['7d'] === 'object' ? e.distributed['7d'] : {};
+  const acc24 = e.accrued_24h && typeof e.accrued_24h === 'object' ? e.accrued_24h : {};
+  const pend = e.pending && typeof e.pending === 'object' ? e.pending : {};
+  const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
+  const tvlNum = stk ? asNum(stk.staked_tvl_usd) : null;
+  const hasPositiveTvl = tvlNum !== null && tvlNum > 0;
+  const apyText = v => hasPositiveTvl ? fmtApy(v) : 'n/a';
+
+  // Pending & per-asset real-only separation
+  const pendingByAsset = pend.by_asset && typeof pend.by_asset === 'object' ? pend.by_asset : {};
+  const distUsesRealByAsset = !!(dist24.real_by_asset && typeof dist24.real_by_asset === 'object');
+  const accUsesRealByAsset = !!(acc24.real_by_asset && typeof acc24.real_by_asset === 'object');
+  const dist24ByAsset = distUsesRealByAsset
+    ? dist24.real_by_asset
+    : (dist24.by_asset && typeof dist24.by_asset === 'object' ? dist24.by_asset : {});
+  const acc24ByAsset = accUsesRealByAsset
+    ? acc24.real_by_asset
+    : (acc24.by_asset && typeof acc24.by_asset === 'object' ? acc24.by_asset : {});
+  const assetKeys = FEE_ASSETS.filter(k => k in pendingByAsset || k in dist24ByAsset || k in acc24ByAsset);
+  Object.keys(pendingByAsset).forEach(k => { if (!assetKeys.includes(k)) assetKeys.push(k); });
+  const assetIncludesSim =
+    (!distUsesRealByAsset && (asNum(dist24.simulated_only_usd) ?? 0) > 0) ||
+    (!accUsesRealByAsset && (asNum(acc24.simulated_only_usd) ?? 0) > 0);
+  const pendingRealTotal = asNum(pend.real_total_usd) !== null
+    ? Math.max(0, asNum(pend.real_total_usd))
+    : (Object.keys(pendingByAsset).length
+      ? Object.values(pendingByAsset).reduce((acc, info) => acc + pendingRealUsd(info), 0)
+      : asNum(pend.total_usd));
+
+  // Row 1: Real On-Chain Staker APY + Staked TVL & Fee Flows
+  const hero = domEl('div', 'econ-hero');
+
+  const apyCard = domEl('div', 'econ-card');
+  const apyTop = domEl('div', 'econ-card-top');
+  apyTop.appendChild(domEl('span', 'econ-label', 'Real on-chain staker APY'));
+  apyTop.appendChild(domEl('span', stale ? 'badge b-warn' : 'badge b-ok', stale ? 'Stale feed' : 'Real fees only'));
+  apyCard.appendChild(apyTop);
+
+  const apyNums = domEl('div', 'econ-apy-nums');
+  const runCol = domEl('div');
+  runCol.appendChild(domEl('div', 'econ-metric-k', '24h accrued run-rate APY'));
+  runCol.appendChild(domEl('div', 'econ-apy-big', apyText(real.accrued_24h_run_rate)));
+  runCol.appendChild(domEl('div', 'econ-metric-sub', 'Annualized from 24h real accrued fees'));
+  apyNums.appendChild(runCol);
+
+  const distCol = domEl('div');
+  distCol.appendChild(domEl('div', 'econ-metric-k', '24h distributed APY'));
+  distCol.appendChild(domEl('div', 'econ-apy-sec', apyText(real.distributed_24h)));
+  const d7 = asNum(real.distributed_7d);
+  distCol.appendChild(domEl('div', 'econ-metric-sub',
+    d7 !== null ? '7d distributed APY: ' + apyText(d7) : 'Confirmed on-chain drips'));
+  apyNums.appendChild(distCol);
+  apyCard.appendChild(apyNums);
+
+  const chips = domEl('div', 'econ-chips');
+  [
+    ['SeqDEX 0.05%', breakdown.seqdex_5bps],
+    ['Levo 4.0%', breakdown.levo_real_400bps],
+    ['Base Tx Fees', breakdown.base_tx_fees],
+  ].forEach(([label, val]) => {
+    const chip = domEl('span', 'econ-chip');
+    chip.appendChild(document.createTextNode(label + ' '));
+    chip.appendChild(domEl('strong', '', apyText(val)));
+    chips.appendChild(chip);
+  });
+  apyCard.appendChild(chips);
+
+  // Never conflate simulated Levo APY with real APY: show only as an explicit secondary note when present and distinct.
+  const simComp = sim ? asNum(sim.levo_simulated_component_24h) : null;
+  const simAcc = sim ? asNum(sim.accrued_24h_run_rate) : null;
+  const simDist = sim ? asNum(sim.distributed_24h) : null;
+  const realAcc = asNum(real.accrued_24h_run_rate);
+  const realDist = asNum(real.distributed_24h);
+  const simDiffers = hasPositiveTvl && simComp !== null && simComp > 0 && (
+    (simAcc !== null && realAcc !== null && Math.abs(simAcc - realAcc) > 1e-6) ||
+    (simDist !== null && realDist !== null && Math.abs(simDist - realDist) > 1e-6)
+  );
+  if (simDiffers) {
+    const note = domEl('div', 'econ-sim-note');
+    note.appendChild(domEl('span', 'badge', 'Simulated (excluded)'));
+    const parts = ['Testnet Levo simulation (+' + fmtApy(simComp) + ') is excluded from real APY above.'];
+    if (simAcc !== null && simDist !== null) {
+      parts.push('Including simulation: ' + fmtApy(simAcc) + ' accrued run-rate, ' + fmtApy(simDist) + ' 24h distributed.');
+    }
+    note.appendChild(domEl('span', '', parts.join(' ')));
+    apyCard.appendChild(note);
+  }
+  hero.appendChild(apyCard);
+
+  const tvlCard = domEl('div', 'econ-card');
+  const tvlTop = domEl('div', 'econ-card-top');
+  tvlTop.appendChild(domEl('span', 'econ-label', 'Staked TVL & 24h real fee flow'));
+  if (stk && asNum(stk.tseq_price_usd) !== null) {
+    tvlTop.appendChild(domEl('span', 'badge', ticker + ' ' + fmtPrice(stk.tseq_price_usd)));
+  }
+  tvlCard.appendChild(tvlTop);
+
+  const kv = domEl('div', 'econ-kv-grid');
+  const addKv = (k, v, sub) => {
+    const item = domEl('div');
+    item.appendChild(domEl('div', 'econ-metric-k', k));
+    item.appendChild(domEl('div', 'econ-kv-v', v));
+    if (sub) item.appendChild(domEl('div', 'econ-metric-sub', sub));
+    kv.appendChild(item);
+  };
+  addKv(
+    'Staked TVL',
+    hasPositiveTvl ? fmtUsd(tvlNum) : 'n/a',
+    stk && asNum(stk.total_staked_tseq) !== null ? fmtTseqUnits(stk.total_staked_tseq) + ' ' + ticker + ' staked' : ''
+  );
+  addKv(
+    '24h real distributed',
+    fmtUsd(dist24.real_total_usd),
+    asNum(dist7d.real_total_usd) !== null ? '7d real: ' + fmtUsd(dist7d.real_total_usd) : ''
+  );
+  const accSrc = acc24.by_source_usd && typeof acc24.by_source_usd === 'object' ? acc24.by_source_usd : null;
+  const accSubParts = [];
+  if (accSrc && asNum(accSrc.seqdex_5bps) !== null) accSubParts.push('SeqDEX ' + fmtUsd(accSrc.seqdex_5bps));
+  if (accSrc && asNum(accSrc.levo_real_400bps) !== null) accSubParts.push('Levo ' + fmtUsd(accSrc.levo_real_400bps));
+  if (accSrc && asNum(accSrc.base_tx_fees) !== null) accSubParts.push('Base ' + fmtUsd(accSrc.base_tx_fees));
+  addKv(
+    '24h real accrued',
+    fmtUsd(acc24.real_total_usd),
+    accSubParts.join(' · ')
+  );
+  addKv(
+    'Pending drip queue',
+    fmtUsd(pendingRealTotal),
+    'Across ' + (assetKeys.length || FEE_ASSETS.length) + ' tracked block-fee assets'
+  );
+  tvlCard.appendChild(kv);
+  hero.appendChild(tvlCard);
+  frag.appendChild(hero);
+
+  // Row 2: Multi-Asset Block-Fee Drips
+  const dripsCard = domEl('div', 'econ-card econ-panel');
+  const dripsTop = domEl('div', 'econ-card-top');
+  dripsTop.appendChild(domEl('h3', '', 'Multi-asset block-fee drips'));
+  const activeCount = assetKeys.filter(k => pendingByAsset[k] && pendingByAsset[k].drip_status === 'active').length;
+  const dripBadges = domEl('div', 'econ-chips');
+  if (assetIncludesSim) dripBadges.appendChild(domEl('span', 'badge', 'incl. simulated'));
+  dripBadges.appendChild(domEl('span', activeCount > 0 ? 'badge b-ok' : 'badge b-warn',
+    activeCount + ' of ' + assetKeys.length + ' active'));
+  dripsTop.appendChild(dripBadges);
+  dripsCard.appendChild(dripsTop);
+  dripsCard.appendChild(domEl('p', 'econ-panel-sub',
+    assetIncludesSim
+      ? 'Protocol fees accrue per asset and drip into Sequentia coinbase block rewards for stakers and delegators. Per-asset 24h totals incl. simulated Levo.'
+      : 'Protocol fees accrue per asset and drip into Sequentia coinbase block rewards for stakers and delegators.'));
+
+  const assetsGrid = domEl('div', 'econ-assets');
+  assetKeys.forEach(sym => {
+    const pInfo = pendingByAsset[sym] || {};
+    const dInfo = dist24ByAsset[sym] || {};
+    const aInfo = acc24ByAsset[sym] || {};
+    const tile = domEl('div', 'econ-asset');
+    const top = domEl('div', 'econ-asset-top');
+    top.appendChild(domEl('span', 'econ-asset-sym', sym));
+    const st = dripStatusInfo(pInfo.drip_status);
+    top.appendChild(domEl('span', st.cls, st.text));
+    tile.appendChild(top);
+
+    const r1 = domEl('div', 'econ-asset-row');
+    r1.appendChild(domEl('span', '', '24h dist'));
+    r1.appendChild(domEl('span', 'econ-asset-val', fmtUsd(dInfo.usd ?? 0)));
+    tile.appendChild(r1);
+    if (asNum(dInfo.amount) !== null && dInfo.amount > 0) {
+      tile.appendChild(domEl('div', 'econ-asset-native', fmtAssetAmt(dInfo.amount) + ' ' + sym));
+    }
+
+    const r2 = domEl('div', 'econ-asset-row');
+    r2.appendChild(domEl('span', '', '24h accrued'));
+    r2.appendChild(domEl('span', 'econ-asset-val', fmtUsd(aInfo.usd ?? 0)));
+    tile.appendChild(r2);
+
+    const pendUsd = pendingRealUsd(pInfo);
+    const r3 = domEl('div', 'econ-asset-row');
+    r3.appendChild(domEl('span', '', 'Pending'));
+    r3.appendChild(domEl('span', 'econ-asset-val' + (pendUsd > 0 ? ' has-pending' : ''), fmtUsd(pendUsd)));
+    tile.appendChild(r3);
+    assetsGrid.appendChild(tile);
+  });
+  dripsCard.appendChild(assetsGrid);
+
+  dripsCard.appendChild(domEl('div', 'econ-subhead', 'Recent confirmed coinbase fee drips'));
+  dripsCard.appendChild(buildDripsListNode(confirmedDrips, true));
+  frag.appendChild(dripsCard);
+
+  // Row 3: Native Bitcoin L1 Staker Payouts
+  if (btc) frag.appendChild(buildBtcPayoutCard(btc));
+
+  if (typeof sec.replaceChildren === 'function') sec.replaceChildren(frag);
+  else { sec.textContent = ''; sec.appendChild(frag); }
+}
+
+function safeRenderEconomics(){
+  try { renderEconomics(); } catch (_e) {}
+}
+
+async function loadEconomics(){
+  const reqId = ++econReqId;
+  if (econAbort) {
+    try { econAbort.abort(); } catch (_e) {}
+  }
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  econAbort = ctrl;
+  const timer = ctrl && typeof setTimeout === 'function'
+    ? setTimeout(() => { try { ctrl.abort(); } catch (_e) {} }, ECON_TIMEOUT_MS)
+    : null;
+  try{
+    const opts = ctrl ? {cache:'no-store', signal: ctrl.signal} : {cache:'no-store'};
+    const r = await fetch(ECONOMICS_FEED, opts);
+    if (reqId !== econReqId) return;
+    if (!r.ok) {
+      econFailCount += 1;
+      safeRenderEconomics();
+      return;
+    }
+    const j = await r.json();
+    if (reqId !== econReqId) return;
+    if (!j || typeof j !== 'object' || j.error || (!j.real_apy_pct && !j.price_status)) {
+      econFailCount += 1;
+      safeRenderEconomics();
+      return;
+    }
+    econFailCount = 0;
+    ECON = j;
+    safeRenderEconomics();
+  }catch(_e){
+    if (reqId !== econReqId) return;
+    // Degrade gracefully without disturbing the staking pool board.
+    econFailCount += 1;
+    safeRenderEconomics();
+  }finally{
+    if (timer !== null && typeof clearTimeout === 'function') clearTimeout(timer);
+    if (econAbort === ctrl) econAbort = null;
+  }
+}
+
 load();
-setInterval(load, REFRESH_MS);
+loadEconomics();
+setInterval(() => { load(); loadEconomics(); }, REFRESH_MS);
 </script>
 </body></html>
