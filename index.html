@@ -2462,12 +2462,14 @@ function walletSupports(method) {
 }
 
 // Network classification & mismatch check (mainnet vs testnet).
-// Real wallet providers report 'sequentia-testnet' on testnet and 'sequentia' / 'sequentia-mainnet' on mainnet.
+// Exact known Sequentia network names so foreign chains (e.g. liquidtestnet) are rejected.
+const TESTNET_NETS = new Set(['sequentia-testnet', 'sequentia-regtest', 'sequentia-signet', 'test', 'testnet', 'regtest', 'signet']);
+const MAINNET_NETS = new Set(['sequentia', 'sequentia-mainnet', 'main', 'mainnet']);
 function normalizeNetwork(net) {
   if (typeof net !== 'string' || !net.trim()) return null;
   const s = net.trim().toLowerCase();
-  if (s === 'sequentia-testnet' || s.includes('testnet') || s === 'test' || s === 'regtest' || s === 'signet') return 'testnet';
-  if (s === 'sequentia' || s === 'sequentia-mainnet' || s === 'main' || s === 'mainnet') return 'mainnet';
+  if (TESTNET_NETS.has(s)) return 'testnet';
+  if (MAINNET_NETS.has(s)) return 'mainnet';
   return s;
 }
 
@@ -2564,6 +2566,7 @@ function attachConnectorEvents(conn) {
   };
   const onDisc = () => {
     if (activeConnector() !== conn) return;
+    DRAWER_REQ_ID += 1;
     WALLET_STATE = emptyWalletState();
     CLAIMED_SIGNERS.clear();
     DRAWER_DONE = null;
@@ -2582,9 +2585,21 @@ function attachConnectorEvents(conn) {
   try { conn.on('disconnect', onDisc); } catch (_e) {}
 }
 
+function walletStateSnapshot() {
+  const d = WALLET_STATE.delegation;
+  return [
+    WALLET_STATE.network || '',
+    WALLET_STATE.stakedAtoms === null ? 'n' : String(WALLET_STATE.stakedAtoms),
+    WALLET_STATE.liquidAtoms === null ? 'n' : String(WALLET_STATE.liquidAtoms),
+    WALLET_STATE.recordAtoms === null ? 'n' : String(WALLET_STATE.recordAtoms),
+    d ? [d.state, d.poolSigner || '', d.stakerPubkey || '', d.pendingNotice || '', d.canJoin, d.canMove, d.canLeave].join('|') : 'none',
+  ].join('::');
+}
+
 async function refreshWalletDetails() {
   if (!WALLET_STATE.account) return;
   const conn = activeConnector();
+  const prevSnap = walletStateSnapshot();
   try {
     const caps = await assertGenuine(conn);
     WALLET_STATE.caps = caps;
@@ -2603,8 +2618,10 @@ async function refreshWalletDetails() {
         const norm = normalizeDelegationState(rawDel);
         WALLET_STATE.delegation = norm;
         if (norm) {
-          WALLET_STATE.stakedAtoms = norm.stakedAtoms;
-          WALLET_STATE.recordAtoms = norm.recordAtoms;
+          if (norm.state !== 'unknown') {
+            WALLET_STATE.stakedAtoms = norm.stakedAtoms;
+            WALLET_STATE.recordAtoms = norm.recordAtoms;
+          }
           if (norm.liquidTseqAtoms !== null) WALLET_STATE.liquidAtoms = norm.liquidTseqAtoms;
         }
       } catch (_e) {
@@ -2620,7 +2637,7 @@ async function refreshWalletDetails() {
   } catch (_e) {}
   renderWalletChrome();
   if (DATA) renderPoolsAndHero();
-  if (DRAWER_MODE && !DRAWER_DONE) renderDrawer();
+  if (DRAWER_MODE && !DRAWER_DONE && walletStateSnapshot() !== prevSnap) renderDrawer();
 }
 
 async function connectVia(id) {
@@ -2641,6 +2658,7 @@ async function connectVia(id) {
   };
   attachConnectorEvents(conn);
   await refreshWalletDetails();
+  DRAWER_REQ_ID += 1;
   DRAWER_BUSY = false;
   DRAWER_DONE = null;
   if (PENDING_POOL) {
@@ -4718,8 +4736,8 @@ function renderClaimDrawer(body) {
         if (myReq === DRAWER_REQ_ID) {
           DRAWER_BUSY = false;
           DRAWER_DONE = {
-            title: 'Pool Rewards Claimed',
-            text: 'Claim submitted. Eligible pot rewards have been claimed; any rewards still inside coinbase maturity remain in the pot. You remain delegated to ' + poolDisplayName(targetPool, true) + '.',
+            title: 'Claim Submitted',
+            text: 'Eligible rewards have been claimed. Note: leaving now still forfeits any rewards still inside the 1,000-block (~17h) coinbase maturity window. You remain delegated to ' + poolDisplayName(targetPool, true) + '.',
             txid: res && res.txid,
           };
           renderDrawer();
@@ -4873,9 +4891,9 @@ function renderDelegateDrawer(body) {
   if (leavingSplit) {
     const guard = domEl('div', 'claim-guard' + (alreadyClaimed ? ' claimed' : ''));
     if (alreadyClaimed) {
-      guard.appendChild(domEl('h3', '', '✓ Claim submitted: safe to ' + (isSwitching ? 'switch' : 'leave')));
+      guard.appendChild(domEl('h3', '', '✓ Claim submitted'));
       guard.appendChild(domEl('p', '',
-        'Claim submitted. Eligible pot rewards have been claimed; any rewards still inside coinbase maturity remain in the pot.'));
+        'Eligible rewards have been claimed. Note: leaving now still forfeits any rewards still inside the 1,000-block (~17h) coinbase maturity window.'));
     } else {
       guard.appendChild(domEl('h3', '', 'Claim your pool pot rewards first'));
       guard.appendChild(domEl('p', '',
@@ -4932,12 +4950,15 @@ function renderDelegateDrawer(body) {
   };
   const addr = WALLET_STATE.account && (WALLET_STATE.account.address || WALLET_STATE.account.pubkey || 'Connected');
   addKv('Connected wallet', shortAddress(addr));
-  if (staked !== null) addKv('Bonded stake', formatSeqAtoms(staked) + ' ' + ticker);
+  if (isUnknownState) addKv('Bonded stake', 'Unavailable');
+  else if (staked !== null) addKv('Bonded stake', formatSeqAtoms(staked) + ' ' + ticker);
   if (liquid !== null) addKv('Liquid balance', formatSeqAtoms(liquid) + ' ' + ticker);
-  if (rec !== null && rec > 0n) addKv('Refundable record deposit', formatSeqAtoms(rec) + ' ' + ticker);
-  addKv('Current delegation', currentSigner
-    ? (poolDisplayName(currentSigner, true) + (del && del.state !== 'in-pool' ? ' (' + del.state + ')' : ''))
-    : 'Not delegated');
+  if (!isUnknownState && rec !== null && rec > 0n) addKv('Refundable record deposit', formatSeqAtoms(rec) + ' ' + ticker);
+  addKv('Current delegation', isUnknownState
+    ? 'Unavailable'
+    : currentSigner
+      ? (poolDisplayName(currentSigner, true) + (del && del.state !== 'in-pool' ? ' (' + del.state + ')' : ''))
+      : (del && del.state === 'waiting' ? 'Pending delegation' : 'Not delegated'));
   if (!isLeaving && pool) {
     const net = poolNetApy(pool);
     const previewTseq = (staked !== null && staked > 0n)
@@ -4994,9 +5015,9 @@ function renderDelegateDrawer(body) {
       : (isLeaving ? 'Approve Leave in Wallet' : (isSwitching ? 'Approve Switch in Wallet' : 'Approve in Wallet'));
     const actBtn = domEl('button', btnCls, btnLabel);
     actBtn.type = 'button';
-    actBtn.disabled = DRAWER_BUSY || !!mismatch || selfDel || needsBond || walletBlocksAction;
+    actBtn.disabled = DRAWER_BUSY || !!mismatch || selfDel || isUnknownState || needsBond || walletBlocksAction;
     actBtn.onclick = async () => {
-      if (walletNetworkMismatch() || selfDel || needsBond || walletBlocksAction) return;
+      if (walletNetworkMismatch() || selfDel || isUnknownState || needsBond || walletBlocksAction) return;
       if (!isLeaving && !isValidPubkey(PENDING_POOL)) return;
       const targetPool = PENDING_POOL;
       const myReq = ++DRAWER_REQ_ID;
@@ -5054,6 +5075,8 @@ function renderAccountDrawer(body) {
   const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
   const addr = WALLET_STATE.account && (WALLET_STATE.account.address || WALLET_STATE.account.pubkey || 'Connected');
   const connLabel = WALLET_STATE.connectorId && CONNECTORS[WALLET_STATE.connectorId] ? CONNECTORS[WALLET_STATE.connectorId].label : 'Wallet';
+  const del = WALLET_STATE.delegation;
+  const isUnknownState = !!(del && del.state === 'unknown');
   const delSigner = activeDelegatedSigner();
   const mismatch = walletNetworkMismatch();
 
@@ -5063,6 +5086,13 @@ function renderAccountDrawer(body) {
     mBox.appendChild(domEl('h3', '', 'Network mismatch'));
     mBox.appendChild(domEl('p', '', 'Wallet is on ' + mismatch.walletNet + ', board is on ' + mismatch.boardNet + '.'));
     kids.push(mBox);
+  }
+  if (isUnknownState && !mismatch) {
+    const uBox = domEl('div', 'claim-guard');
+    uBox.appendChild(domEl('h3', '', 'Could not read delegation status from wallet'));
+    uBox.appendChild(domEl('p', '',
+      (del && del.pendingNotice) ? del.pendingNotice : 'Your wallet could not report current delegation state. Refresh to retry.'));
+    kids.push(uBox);
   }
 
   const box = domEl('div', 'drawer-section');
@@ -5076,10 +5106,15 @@ function renderAccountDrawer(body) {
   kv('Connector', connLabel);
   kv('Address', shortAddress(addr));
   if (WALLET_STATE.network) kv('Network', WALLET_STATE.network);
-  if (WALLET_STATE.stakedAtoms !== null) kv('Bonded stake', formatSeqAtoms(WALLET_STATE.stakedAtoms) + ' ' + ticker);
+  if (isUnknownState) kv('Bonded stake', 'Unavailable');
+  else if (WALLET_STATE.stakedAtoms !== null) kv('Bonded stake', formatSeqAtoms(WALLET_STATE.stakedAtoms) + ' ' + ticker);
   if (WALLET_STATE.liquidAtoms !== null) kv('Liquid balance', formatSeqAtoms(WALLET_STATE.liquidAtoms) + ' ' + ticker);
-  if (WALLET_STATE.recordAtoms !== null && WALLET_STATE.recordAtoms > 0n) kv('Record deposit', formatSeqAtoms(WALLET_STATE.recordAtoms) + ' ' + ticker);
-  kv('Delegation', delSigner ? poolDisplayName(delSigner, true) : 'Not delegated');
+  if (!isUnknownState && WALLET_STATE.recordAtoms !== null && WALLET_STATE.recordAtoms > 0n) kv('Record deposit', formatSeqAtoms(WALLET_STATE.recordAtoms) + ' ' + ticker);
+  kv('Delegation', isUnknownState
+    ? 'Unavailable'
+    : delSigner
+      ? poolDisplayName(delSigner, true)
+      : (del && del.state === 'waiting' ? 'Pending delegation' : 'Not delegated'));
   kv('1-click delegation', walletSupports('delegateToPool') ? 'Supported' : 'Use Web Wallet / Core');
   kids.push(box);
 

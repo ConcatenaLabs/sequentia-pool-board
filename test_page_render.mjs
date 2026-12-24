@@ -400,10 +400,11 @@ function routedFetch(poolPayload, econPayload, { econStatus = 200, econThrow = f
 function bootPage(poolPayload, econPayload, opts = {}) {
   const { hash = '', mockWin = null, econStatus = 200, econThrow = false, customFetch = null } = opts;
   const env = createEnv({ hash, mockWin });
+  const intervals = [];
   const fn = new Function('document', 'window', 'location', 'localStorage', 'fetch', 'setInterval', 'console',
     script + '\nreturn {' +
     'load, loadEconomics, renderPoolsAndHero, renderRewardsStudio, renderOnChainDrawer, renderDrawer,' +
-    'openDrawer, openDelegateDrawer, openClaimDrawer, closeDrawer, connectVia, disconnectWallet, setOnChainOpen,' +
+    'openDrawer, openDelegateDrawer, openClaimDrawer, closeDrawer, connectVia, disconnectWallet, refreshWalletDetails, setOnChainOpen,' +
     'isValidTxid, isValidPubkey, shortTxid, normalizeNetwork, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale,' +
     'keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, feeValue, policyLine, ago, blocksSpan, production, fmtExpected,' +
     'parseAtomsBigInt, formatSeqAtoms, normalizeDelegationState,' +
@@ -411,14 +412,15 @@ function bootPage(poolPayload, econPayload, opts = {}) {
     'setOpenPool: (k) => { OPEN_POOL = k; renderPoolsAndHero(); },' +
     'setPoolTab: (t) => { POOL_TAB = t; renderPoolsAndHero(); },' +
     'setOnChainTab: (t) => { ONCHAIN_TAB = t; renderOnChainDrawer(); },' +
+    'setBusy: (b) => { DRAWER_BUSY = !!b; },' +
     'getState: () => ({ OPEN_POOL, POOL_TAB, ONCHAIN_OPEN, ONCHAIN_TAB, DRAWER_MODE, DRAWER_DONE, DRAWER_BUSY, PENDING_POOL, WALLET_STATE })' +
     '};');
   const api = fn(
     env.doc, env.win, env.loc, env.ls,
     customFetch || routedFetch(poolPayload, econPayload, { econStatus, econThrow }),
-    () => 0, console
+    (cb, ms) => { intervals.push({ cb, ms }); return intervals.length; }, console
   );
-  return { ...env, api };
+  return { ...env, api, intervals };
 }
 
 let failures = 0;
@@ -559,9 +561,12 @@ check(!api.isValidPubkey('04' + 'ab'.repeat(32)) && !api.isValidPubkey('02' + 'a
   'isValidPubkey rejects invalid/non-compressed/malicious strings');
 check(api.shortTxid('a1b2c3d4e5f6' + '00'.repeat(20) + '112233445566') === 'a1b2c3…445566',
   'shortTxid uses compact 6...6 format to prevent mobile double ellipsis');
-check(api.normalizeNetwork('sequentia-testnet') === 'testnet' && api.normalizeNetwork('test') === 'testnet'
+check(api.normalizeNetwork('sequentia-testnet') === 'testnet' && api.normalizeNetwork('sequentia-regtest') === 'testnet'
+  && api.normalizeNetwork('sequentia-signet') === 'testnet' && api.normalizeNetwork('test') === 'testnet'
   && api.normalizeNetwork('regtest') === 'testnet' && api.normalizeNetwork('signet') === 'testnet',
-  'normalizeNetwork maps sequentia-testnet and test variants to testnet');
+  'normalizeNetwork maps exact Sequentia testnet/regtest/signet names to testnet');
+check(api.normalizeNetwork('liquidtestnet') !== 'testnet' && api.normalizeNetwork('testnet4') !== 'testnet',
+  'normalizeNetwork rejects foreign testnet names like liquidtestnet and testnet4');
 check(api.normalizeNetwork('sequentia') === 'mainnet' && api.normalizeNetwork('sequentia-mainnet') === 'mainnet'
   && api.normalizeNetwork('main') === 'mainnet' && api.normalizeNetwork('mainnet') === 'mainnet',
   'normalizeNetwork maps sequentia and sequentia-mainnet to mainnet');
@@ -730,10 +735,12 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
   check(switchBtnBefore && !switchBtnBefore.className.includes('btn-primary') && switchBtnBefore.disabled === false,
     'Approve Switch in Wallet is demoted before claiming and NOT blocked by false 40,000 tSEQ delegator minimum');
 
-  // Click Claim Pool Rewards First -> honest post-claim wording & promotes Approve Switch to btn-primary!
+  // Click Claim Pool Rewards First -> honest post-claim heading & maturity warning + promotes Approve Switch!
   await claimFirstBtn.onclick();
-  check(capEnv.n['drawer-body'].textContent.includes('Claim submitted. Eligible pot rewards have been claimed; any rewards still inside coinbase maturity remain in the pot.'),
-    'after claiming, green confirmation uses honest coinbase-maturity wording');
+  check(capEnv.n['drawer-body'].textContent.includes('✓ Claim submitted')
+    && !capEnv.n['drawer-body'].textContent.includes('safe to switch')
+    && capEnv.n['drawer-body'].textContent.includes('1,000-block (~17h) coinbase maturity window'),
+    'after claiming, card shows honest Claim submitted heading and 1,000-block maturity note');
   const switchBtnAfter = findNodes(capEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve Switch in Wallet')[0];
   check(switchBtnAfter && switchBtnAfter.className.includes('btn-primary'),
     'after claiming, Approve Switch in Wallet is promoted to primary CTA');
@@ -915,25 +922,84 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
     'DRAWER_REQ_ID prevents late resolution from overwriting newly opened drawer for another pool');
   ncEnv.api.closeDrawer();
 
-  // state === 'unknown' must NEVER say "Bond stake in your wallet first / 0 tSEQ bonded"
-  extState = { stakerPubkey: null, state: 'unknown', poolSigner: null, recordAtoms: null, stakedAtoms: '0', liquidTseqAtoms: null, pendingNotice: 'Wallet indexer syncing' };
-  await ncEnv.api.connectVia('extension');
+  // state === 'unknown' preserves prior stakedAtoms on refresh (never overwrites with 0), shows Unavailable in Delegate & Account drawers, and disables Approve!
+  extState = { stakerPubkey: null, state: 'unknown', poolSigner: null, recordAtoms: '0', stakedAtoms: '0', liquidTseqAtoms: null, pendingNotice: 'Wallet indexer syncing' };
+  await ncEnv.api.refreshWalletDetails();
+  check(ncEnv.api.getState().WALLET_STATE.stakedAtoms === 5000000000000n,
+    'state=unknown preserves prior stakedAtoms instead of overwriting with 0');
   check(ncEnv.n['position-bar'].textContent.includes('Could not read delegation status from wallet')
     && !ncEnv.n['position-bar'].textContent.includes('Bond stake in your wallet first'),
     'state=unknown shows Could not read delegation status (never 0 bonded stake)');
+  ncEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
+  const unkApprove = findNodes(ncEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve in Wallet')[0];
+  check(ncEnv.n['drawer-body'].textContent.includes('Unavailable') && unkApprove && unkApprove.disabled === true,
+    'Delegate drawer displays Unavailable and disables Approve while state=unknown');
+  ncEnv.api.openDrawer('account');
+  check(ncEnv.n['drawer-body'].textContent.includes('Could not read delegation status from wallet')
+    && ncEnv.n['drawer-body'].textContent.includes('Wallet indexer syncing')
+    && ncEnv.n['drawer-body'].textContent.includes('Unavailable'),
+    'Account drawer displays unknown status warning, pendingNotice, and Unavailable rows');
+  ncEnv.api.closeDrawer();
 
   // state === 'waiting' with poolSigner === null shows Pending delegation (never Not delegated)
   extState = { stakerPubkey: userStakerPubkey, state: 'waiting', poolSigner: null, recordAtoms: '50000', stakedAtoms: '5000000000000', liquidTseqAtoms: '100000000000', pendingNotice: 'Awaiting first join confirmation' };
-  await ncEnv.api.connectVia('extension');
+  await ncEnv.api.refreshWalletDetails();
   check(ncEnv.n['position-bar'].textContent.includes('Pending delegation') && ncEnv.n['position-bar'].textContent.includes('Awaiting first join confirmation')
     && !ncEnv.n['position-bar'].textContent.includes('Ready to delegate'),
     'state=waiting with poolSigner=null shows Pending delegation and pendingNotice');
 
   // state === 'none' with pendingNotice still surfaces notice!
   extState = { stakerPubkey: userStakerPubkey, state: 'none', poolSigner: null, recordAtoms: '0', stakedAtoms: '5000000000000', liquidTseqAtoms: '100000000000', pendingNotice: 'Previous leave confirmed; you can rejoin anytime.' };
-  await ncEnv.api.connectVia('extension');
+  await ncEnv.api.refreshWalletDetails();
   check(ncEnv.n['position-bar'].textContent.includes('Previous leave confirmed; you can rejoin anytime.'),
     'state=none surfaces pendingNotice in position bar');
+
+  // Auto-refresh timer test: 30s when waiting/leaving, 60s when settled, skipped when DRAWER_BUSY
+  {
+    let delCalls = 0;
+    let timerState = { stakerPubkey: userStakerPubkey, state: 'waiting', poolSigner: lotterySigner, recordAtoms: '50000', stakedAtoms: '5000000000000', liquidTseqAtoms: '100000000000' };
+    const timerWin = {
+      addEventListener: () => {},
+      open: () => null,
+      sequentia: {
+        isSequentia: true,
+        on: () => {},
+        async request({ method }) {
+          if (method === 'getCapabilities') return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getNetwork', 'getDelegationState'] };
+          if (method === 'connect') return { address: 'tb1qtimer123', network: 'sequentia-testnet' };
+          if (method === 'getAccounts') return { accounts: [{ address: 'tb1qtimer123', network: 'sequentia-testnet' }] };
+          if (method === 'getNetwork') return { network: 'sequentia-testnet' };
+          if (method === 'getDelegationState') { delCalls += 1; return timerState; }
+          return {};
+        },
+      },
+    };
+    const tEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: timerWin });
+    await Promise.all([tEnv.api.load(), tEnv.api.loadEconomics()]);
+    await tEnv.api.connectVia('extension');
+    const tick = tEnv.intervals[0].cb;
+    delCalls = 0;
+    // Tick 1 (waiting): refreshes on 30s tick
+    tick();
+    await new Promise((r) => setTimeout(r, 10));
+    check(delCalls === 1, 'auto-refresh refreshes getDelegationState on every 30s tick when waiting');
+    // Tick 2 (busy): skipped while DRAWER_BUSY is true
+    tEnv.api.setBusy(true);
+    tick();
+    await new Promise((r) => setTimeout(r, 10));
+    check(delCalls === 1, 'auto-refresh skips wallet refresh while DRAWER_BUSY is true');
+    tEnv.api.setBusy(false);
+    // Settled (in-pool): odd tick #3 skipped, even tick #4 refreshes (60s cadence)
+    timerState = { ...timerState, state: 'in-pool' };
+    await tEnv.api.refreshWalletDetails();
+    delCalls = 0;
+    tick(); // tick 3 (odd)
+    await new Promise((r) => setTimeout(r, 10));
+    check(delCalls === 0, 'settled wallet skips odd 30s tick');
+    tick(); // tick 4 (even -> 60s)
+    await new Promise((r) => setTimeout(r, 10));
+    check(delCalls === 1, 'settled wallet refreshes on 60s even tick');
+  }
 
   // Case E: Disconnect event refreshes open drawer & listener deduplication
   const discHandlers = listeners.get('disconnect') || [];
