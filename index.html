@@ -30,7 +30,7 @@
     --radius-sm:10px;
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
+  html{scroll-behavior:smooth;scroll-padding-top:64px}
   body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);-webkit-font-smoothing:antialiased}
   a{color:var(--amber);text-decoration:none}
   a:hover{text-decoration:underline}
@@ -41,7 +41,75 @@
   .small{font-size:13px}
   [hidden]{display:none !important}
 
-  /* Top testnet notice bar (hidden until feed confirms testnet) */
+  /* Canonical Global Sequentia Top Bar (56px desktop, pinned flush at y=0) */
+  .seq-topbar{
+    position:sticky;
+    top:0;
+    z-index:40;
+    background:#0c0f14;
+    border-bottom:1px solid #232a36;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  .seq-topbar-in{
+    max-width:1180px;
+    margin:0 auto;
+    padding:11px 24px;
+    display:flex;
+    align-items:center;
+    gap:20px;
+    flex-wrap:wrap;
+    box-sizing:border-box;
+  }
+  .seq-topbar-brand{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    text-decoration:none;
+    color:#eef1f5;
+    font-size:18px;
+    font-weight:700;
+    letter-spacing:-0.02em;
+    line-height:1;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  .seq-topbar-brand:hover{text-decoration:none;color:#eef1f5}
+  .seq-topbar-brand img{height:32px;width:32px;display:block;flex-shrink:0}
+
+  .seq-topbar-nav{
+    display:flex;
+    align-items:center;
+    gap:4px;
+    flex-wrap:wrap;
+  }
+  .seq-topbar-link{
+    color:#9aa4b2;
+    font-size:14px;
+    font-weight:500;
+    line-height:1.2;
+    padding:6px 12px;
+    border-radius:999px;
+    border:1px solid transparent;
+    text-decoration:none;
+    white-space:nowrap;
+    transition:background .14s,color .14s,border-color .14s;
+  }
+  .seq-topbar-link:hover{color:#eef1f5;background:rgba(255,255,255,.05);text-decoration:none}
+  .seq-topbar-link[aria-current="page"]{
+    color:#f5b301;
+    background:rgba(245,179,1,.11);
+    border-color:rgba(245,179,1,.35);
+    font-weight:600;
+  }
+
+  .seq-topbar-right{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-left:auto;
+  }
+
+  /* Slim testnet notice bar below global topbar (hidden until feed confirms testnet) */
   .testnet-bar{
     background:#1b160a;
     border-bottom:1px solid #3c2f10;
@@ -57,80 +125,19 @@
   }
   .testnet-bar a{color:var(--amber);font-weight:600;white-space:nowrap}
 
-  /* Top App Bar */
-  .appbar{
-    position:sticky;
-    top:0;
-    z-index:30;
-    background:rgba(12,15,20,.92);
-    backdrop-filter:blur(10px);
-    border-bottom:1px solid var(--line);
-  }
-  .appbar-in{
-    max-width:1180px;
-    margin:0 auto;
-    padding:12px 24px;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:14px 18px;
-    flex-wrap:wrap;
-  }
-  .brand{
-    display:flex;
-    align-items:center;
-    gap:11px;
-    text-decoration:none;
-    color:var(--txt);
-    flex-shrink:0;
-  }
-  .brand:hover{text-decoration:none}
-  .brand img{height:34px;width:34px;display:block}
-  .brand h1{font-size:21px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.15}
-  .brand h1 .t{color:var(--amber)}
-
-  .topnav{
-    display:flex;
-    align-items:center;
-    gap:4px;
-    flex-wrap:wrap;
-  }
-  .topnav a{
-    color:var(--dim);
-    font-size:13.5px;
-    font-weight:500;
-    padding:6px 11px;
-    border-radius:8px;
-    border:1px solid transparent;
-    transition:background .14s,color .14s,border-color .14s;
-  }
-  .topnav a:hover{color:var(--txt);background:var(--panel-2);text-decoration:none}
-  .topnav a.active,.topnav a[aria-current="page"]{
-    color:var(--amber);
-    background:var(--amber-bg);
-    border-color:var(--amber-line);
-    font-weight:600;
-  }
-
-  .appbar-right{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin-left:auto;
-  }
-
   /* Connect Wallet Pill */
   .wallet-pill{
     display:inline-flex;
     align-items:center;
     gap:8px;
-    padding:8px 14px;
+    padding:7px 14px;
     border-radius:999px;
     border:1px solid var(--amber-line);
     background:var(--amber-bg);
     color:var(--txt);
     font-size:13.5px;
     font-weight:600;
+    line-height:1.2;
     cursor:pointer;
     transition:background .15s,border-color .15s,transform .1s;
     max-width:100%;
@@ -139,7 +146,7 @@
   .wallet-pill.connected{
     border-color:var(--ok-line);
     background:var(--panel);
-    padding:6px 12px;
+    padding:5px 12px;
     font-weight:500;
   }
   .wallet-pill.connected:hover{border-color:var(--ok);background:var(--panel-2)}
@@ -168,6 +175,8 @@
 
   /* Hero */
   .hero{margin-bottom:24px}
+  .hero-title{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0 0 8px;line-height:1.18}
+  .hero-title .t{color:var(--amber)}
   .hero-lead{color:var(--dim);font-size:16px;margin:0 0 20px;max-width:74ch;line-height:1.55}
 
   .stats{
@@ -674,8 +683,10 @@
     font-size:12px;
     font-weight:600;
     cursor:pointer;
+    transition:background .14s,border-color .14s,color .14s;
   }
-  .preset-btn:hover,.preset-btn.active{border-color:var(--amber-line);color:var(--amber);background:var(--amber-bg)}
+  .preset-btn:hover{border-color:var(--line-strong);color:var(--txt);background:var(--panel-2)}
+  .preset-btn.active{border-color:var(--amber-line);color:var(--amber);background:var(--amber-bg)}
   .calc-slider{
     width:100%;
     accent-color:var(--amber);
@@ -1213,10 +1224,13 @@
     .pc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   @media (max-width:720px){
-    .appbar-in{padding:10px 14px;gap:10px}
-    .topnav{order:3;width:100%;gap:3px;border-top:1px solid var(--line);padding-top:8px}
-    .topnav a{padding:5px 8px;font-size:13px}
+    html{scroll-padding-top:104px}
+    .seq-topbar-in{padding:10px 16px;gap:10px}
+    .seq-topbar-nav{order:3;width:100%;display:flex;align-items:center;gap:4px;padding-top:8px;border-top:1px solid #232a36;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+    .seq-topbar-nav::-webkit-scrollbar{display:none}
+    .seq-topbar-link{font-size:13px;padding:5px 10px}
     .wrap{padding:20px 14px 56px}
+    .hero-title{font-size:24px}
     .stat{padding:12px 13px}
     .stat-v{font-size:18px;white-space:normal;overflow:visible;text-overflow:clip}
     .econ-assets{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1252,25 +1266,20 @@
   }
 </style></head><body>
 
-<div class="testnet-bar" id="testnet-bar" hidden>
-  <span>Public Testnet · Assets carry no monetary value · Need tSEQ?</span>
-  <a href="/faucet">Get free tSEQ from Faucet ↗</a>
-</div>
-
-<header class="appbar">
-  <div class="appbar-in">
-    <a class="brand" href="/">
+<header class="seq-topbar">
+  <div class="seq-topbar-in">
+    <a class="seq-topbar-brand" href="/">
       <img id="brand-logo" src="/explorer/img/icons/SequentiaTestnet-menu-logo.svg" alt="Sequentia">
-      <h1>Staking <span class="t">pools</span></h1>
+      <span>Sequentia</span>
     </a>
-    <nav class="topnav" aria-label="Sequentia ecosystem">
-      <a href="/wallet/">Wallet</a>
-      <a href="/dex/">SeqDEX</a>
-      <a href="/pools/" class="active" aria-current="page">Pools</a>
-      <a href="/explorer/">Explorer</a>
-      <a href="/faucet" id="nav-faucet">Faucet</a>
+    <nav class="seq-topbar-nav" aria-label="Sequentia ecosystem">
+      <a class="seq-topbar-link" href="/wallet/">Wallet</a>
+      <a class="seq-topbar-link" href="/dex/">SeqDEX</a>
+      <a class="seq-topbar-link" href="/pools/" aria-current="page">Pools</a>
+      <a class="seq-topbar-link" href="/explorer/">Explorer</a>
+      <a class="seq-topbar-link" href="/faucet" id="nav-faucet">Faucet</a>
     </nav>
-    <div class="appbar-right">
+    <div class="seq-topbar-right">
       <button type="button" class="wallet-pill" id="btn-wallet">
         <span class="wp-dot"></span>
         <span>Connect Wallet</span>
@@ -1279,8 +1288,14 @@
   </div>
 </header>
 
+<div class="testnet-bar" id="testnet-bar" hidden>
+  <span>Public Testnet · Assets carry no monetary value · Need tSEQ?</span>
+  <a href="/faucet">Get free tSEQ from Faucet ↗</a>
+</div>
+
 <main class="wrap">
   <section class="hero">
+    <h1 class="hero-title">Staking <span class="t">pools</span></h1>
     <p class="hero-lead" id="intro">Stake Sequence (tSEQ on testnet) with a pool and earn real protocol fees in multiple assets plus native Bitcoin while your wallet stays offline (no 24/7 node needed). Your coins stay in your wallet and you can leave any pool at any time.</p>
     <div id="sync"></div>
     <div id="pending"></div>
@@ -3646,7 +3661,7 @@ function renderPoolsAndHero() {
     gross: liveGrossApy(),
     ps: ECON ? ECON.price_status : null,
     tp: ECON && ECON.staking ? ECON.staking.tseq_price_usd : null,
-    al: Object.keys(assetLookup).sort().map((k) => [k, assetLookup[k].sym, assetLookup[k].unitUsd]),
+    al: Object.keys(assetLookup).sort().map((k) => [k, assetLookup[k].ticker, assetLookup[k].unitUsd]),
     w: [
       WALLET_STATE.account ? 1 : 0,
       WALLET_STATE.network || '',

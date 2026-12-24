@@ -442,12 +442,24 @@ check(nodes.intro.textContent.includes('Sequence (tSEQ on testnet)') || nodes.in
   'official Sequence token name renders in hero subtitle');
 check(nodes.intro.textContent.includes('stays offline'), 'hero highlights earning while wallet stays offline');
 
-// Canonical unified top navigation bar
+// Canonical unified top navigation bar (pinned at y=0 above testnet notice bar)
 {
-  const headerHtml = (page.match(/<header class="appbar">[\s\S]*?<\/header>/) || [''])[0];
-  check(headerHtml.includes('<a class="brand" href="/">'), 'header brand logo links to / home');
-  check(headerHtml.includes('<h1>Staking <span class="t">pools</span></h1>'), 'header displays Staking pools label');
-  const navOrder = ['<a href="/wallet/">Wallet</a>', '<a href="/dex/">SeqDEX</a>', '<a href="/pools/" class="active" aria-current="page">Pools</a>', '<a href="/explorer/">Explorer</a>', '<a href="/faucet" id="nav-faucet">Faucet</a>'];
+  const topbarIdx = page.indexOf('<header class="seq-topbar">');
+  const testnetBarIdx = page.indexOf('<div class="testnet-bar"');
+  check(topbarIdx > 0 && testnetBarIdx > topbarIdx,
+    'canonical <header class="seq-topbar"> sits above #testnet-bar so global nav is pinned at y=0');
+  const headerHtml = (page.match(/<header class="seq-topbar">[\s\S]*?<\/header>/) || [''])[0];
+  check(headerHtml.includes('<a class="seq-topbar-brand" href="/">') && headerHtml.includes('<span>Sequentia</span>'),
+    'header brand lockup shows Sequentia logo + wordmark linking to / home');
+  check(page.includes('<h1 class="hero-title">Staking <span class="t">pools</span></h1>'),
+    'page hero displays Staking pools H1');
+  const navOrder = [
+    '<a class="seq-topbar-link" href="/wallet/">Wallet</a>',
+    '<a class="seq-topbar-link" href="/dex/">SeqDEX</a>',
+    '<a class="seq-topbar-link" href="/pools/" aria-current="page">Pools</a>',
+    '<a class="seq-topbar-link" href="/explorer/">Explorer</a>',
+    '<a class="seq-topbar-link" href="/faucet" id="nav-faucet">Faucet</a>',
+  ];
   let prevIdx = -1;
   let navInOrder = true;
   for (const snippet of navOrder) {
@@ -455,7 +467,7 @@ check(nodes.intro.textContent.includes('stays offline'), 'hero highlights earnin
     if (idx <= prevIdx) navInOrder = false;
     prevIdx = idx;
   }
-  check(navInOrder, 'canonical top nav bar renders Wallet, SeqDEX, Pools (active aria-current=page), Explorer, Faucet in order');
+  check(navInOrder, 'canonical top nav bar renders Wallet, SeqDEX, Pools (aria-current=page), Explorer, Faucet in order');
 }
 
 // 4-card hero KPIs (including Pool / Solo Floor instead of false delegator minimum!)
