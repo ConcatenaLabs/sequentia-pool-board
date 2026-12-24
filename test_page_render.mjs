@@ -347,8 +347,8 @@ function createEnv({ hash = '', mockWin = null } = {}) {
   [
     'testnet-bar', 'site-favicon', 'brand-logo', 'nav-faucet', 'foot-faucet',
     'btn-wallet', 'intro', 'sync', 'pending', 'stats',
-    'step1-title', 'step1-sub', 'position-bar', 'tab-public', 'tab-private',
-    'cnt-public', 'cnt-private', 'sort-select', 'private-notice', 'pool-list',
+    'step1-title', 'step1-sub', 'position-bar',
+    'cnt-public', 'sort-select', 'pool-list',
     'status', 'rewards-studio', 'calc-card', 'revenue-card', 'on-chain',
     'onchain-toggle', 'onchain-summary', 'onchain-caret', 'onchain-body',
     'oc-tab-txs', 'oc-tab-assets', 'oc-tab-cli', 'onchain-panel',
@@ -408,12 +408,11 @@ function bootPage(poolPayload, econPayload, opts = {}) {
     'isValidTxid, isValidPubkey, shortTxid, normalizeNetwork, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale,' +
     'keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, feeValue, policyLine, ago, blocksSpan, production, fmtExpected,' +
     'parseAtomsBigInt, formatSeqAtoms, normalizeDelegationState,' +
-    'buildSigilSvg, buildAssetLookup, decodePot, computeCalcEstimate, hasFull7dHistory, poolNetApy,' +
+    'buildSigilSvg, buildAssetLookup, decodePot, computeCalcEstimate, medianPublicPoolFeeBp, hasFull7dHistory, poolNetApy,' +
     'setOpenPool: (k) => { OPEN_POOL = k; renderPoolsAndHero(); },' +
-    'setPoolTab: (t) => { POOL_TAB = t; renderPoolsAndHero(); },' +
     'setOnChainTab: (t) => { ONCHAIN_TAB = t; renderOnChainDrawer(); },' +
     'setBusy: (b) => { DRAWER_BUSY = !!b; },' +
-    'getState: () => ({ OPEN_POOL, POOL_TAB, ONCHAIN_OPEN, ONCHAIN_TAB, DRAWER_MODE, DRAWER_DONE, DRAWER_BUSY, PENDING_POOL, WALLET_STATE })' +
+    'getState: () => ({ OPEN_POOL, ONCHAIN_OPEN, ONCHAIN_TAB, CALC_FEE_BP, CALC_FEE_USER_EDITED, DRAWER_MODE, DRAWER_DONE, DRAWER_BUSY, PENDING_POOL, WALLET_STATE })' +
     '};');
   const api = fn(
     env.doc, env.win, env.loc, env.ls,
@@ -442,6 +441,22 @@ check(nodes.intro.textContent.includes('Sequence (tSEQ on testnet)') || nodes.in
   'official Sequence token name renders in hero subtitle');
 check(nodes.intro.textContent.includes('stays offline'), 'hero highlights earning while wallet stays offline');
 
+// Canonical unified top navigation bar
+{
+  const headerHtml = (page.match(/<header class="appbar">[\s\S]*?<\/header>/) || [''])[0];
+  check(headerHtml.includes('<a class="brand" href="/">'), 'header brand logo links to / home');
+  check(headerHtml.includes('<h1>Staking <span class="t">pools</span></h1>'), 'header displays Staking pools label');
+  const navOrder = ['<a href="/wallet/">Wallet</a>', '<a href="/dex/">SeqDEX</a>', '<a href="/pools/" class="active" aria-current="page">Pools</a>', '<a href="/explorer/">Explorer</a>', '<a href="/faucet/" id="nav-faucet">Faucet</a>'];
+  let prevIdx = -1;
+  let navInOrder = true;
+  for (const snippet of navOrder) {
+    const idx = headerHtml.indexOf(snippet);
+    if (idx <= prevIdx) navInOrder = false;
+    prevIdx = idx;
+  }
+  check(navInOrder, 'canonical top nav bar renders Wallet, SeqDEX, Pools (active aria-current=page), Explorer, Faucet in order');
+}
+
 // 4-card hero KPIs (including Pool / Solo Floor instead of false delegator minimum!)
 const statCards = findNodes(nodes.stats, (x) => x.className.startsWith('stat ') || x.className === 'stat');
 const statsText = nodes.stats.textContent;
@@ -459,9 +474,14 @@ check(!statsText.includes(api.fmtApy(economicsFeed.simulated_total_apy_pct.accru
 check(!statsText.includes('7d'), 'hero NEVER displays 7d APY');
 check(!statsText.includes('undefined') && !statsText.includes('NaN'), 'hero renders no undefined or NaN');
 
-// Public Pool Cards vs Private Producers segmented toggle
+// Public Pool Cards (no Solo / Private Producers tab in main pool browser)
+check(!page.includes('tab-private') && !page.includes('Solo / Private Producers') && !page.includes('private-notice'),
+  'Solo / Private Producers tab and switcher are removed from main pool browser');
+check(page.includes('<h2>Public Pools</h2>'), 'main pool browser uses clean Public Pools section heading');
 const declaredPools = feed.pools.filter((p) => p.declared !== false);
 const privatePools = feed.pools.filter((p) => p.declared === false);
+check(nodes['cnt-public'].textContent === String(declaredPools.length),
+  `Public Pools count pill shows ${declaredPools.length}`);
 const poolCards = findNodes(nodes['pool-list'], (x) => x.tagName === 'ARTICLE' && x.className.includes('pool-card'));
 const poolListText = nodes['pool-list'].textContent;
 check(poolCards.length === declaredPools.length,
@@ -469,7 +489,11 @@ check(poolCards.length === declaredPools.length,
 check(findNodes(nodes['pool-list'], (x) => x.tagName === 'TABLE').length === 0,
   'pool list uses native responsive cards instead of HTML table');
 for (const p of privatePools) {
-  check(!poolListText.includes(p.signer), 'undeclared private signer is excluded from default Public Pools tab');
+  check(!poolListText.includes(p.signer), 'undeclared private signer is excluded from main Public Pools browser');
+}
+check(!nodes.status.textContent.includes('solo / private'), 'main pool browser status line stays focused on public pools');
+if ((feed.stakers || 0) > 0) {
+  check(nodes['onchain-summary'].textContent.includes('active stakers'), '#on-chain summary line notes total active stakers');
 }
 check(!poolListText.includes('undefined') && !poolListText.includes('NaN'), 'pool cards render no undefined or NaN');
 
@@ -520,19 +544,6 @@ if (splitPool) {
   check(s1 !== s2, 'SVG sigil differs for two keys sharing the first 12 hex characters');
 }
 
-// Solo / Private Producers tab
-api.setPoolTab('private');
-check(nodes['private-notice'].hidden === false, 'Solo / Private Producers tab shows protective callout banner');
-const privCards = findNodes(nodes['pool-list'], (x) => x.tagName === 'ARTICLE' && x.className.includes('pool-card'));
-check(privCards.length === privatePools.length, `Solo / Private Producers tab lists all ${privatePools.length} undeclared signers`);
-if (privatePools.length) {
-  check(nodes['pool-list'].textContent.includes('Private signer · keeps 100% of rewards'),
-    'private signers are explicitly labeled Private signer · keeps 100% of rewards');
-  const delButtons = findNodes(nodes['pool-list'], (x) => x.tagName === 'BUTTON' && x.textContent.trim() === 'Delegate');
-  check(delButtons.length === 0, 'private signers NEVER show a Delegate button');
-}
-api.setPoolTab('public');
-
 // Stopped pool ordering and pubkey validation
 const stoppedPools = declaredPools.filter((p) => !p.blocks_produced && p.blocks_expected >= 3);
 if (stoppedPools.length) {
@@ -573,10 +584,24 @@ check(api.normalizeNetwork('sequentia') === 'mainnet' && api.normalizeNetwork('s
 check(api.parseAtomsBigInt('5000000000000') === 5000000000000n, 'parseAtomsBigInt parses decimal string atoms');
 check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats decimal string atoms accurately');
 
-// Rewards Studio: Calculator (`equiv.`, 1K presets, no false 40K warning) + Revenue card (`APY` units)
+// Rewards Studio: Scale-proof Pool Fee selector (NO <select id="calc-pool">), presets, custom %, & Revenue card
 {
   const calcText = nodes['calc-card'].textContent;
   const revText = nodes['revenue-card'].textContent;
+  check(!page.includes('id="calc-pool"') && !page.includes('calc-pool-select')
+    && findNodes(nodes['calc-card'], (x) => x.tagName === 'SELECT').length === 0,
+    'calculator replaces pool <select> dropdown with scale-proof Pool fee selector');
+  check(calcText.includes('Pool fee') && calcText.includes('0% (Solo)') && calcText.includes('3%')
+    && calcText.includes('5% (Typical)') && calcText.includes('10%'),
+    'calculator renders Pool fee preset pills: 0% (Solo), 3%, 5% (Typical), 10%');
+  const customFeeInput = findNodes(nodes['calc-card'], (x) => x.id === 'calc-fee-custom')[0];
+  check(customFeeInput && customFeeInput.type === 'number' && customFeeInput.min === '0'
+    && customFeeInput.max === '50' && customFeeInput.step === '0.5',
+    'calculator renders compact custom % numeric input (0-50, step 0.5)');
+  const expectedDefaultBp = api.medianPublicPoolFeeBp(feed.pools);
+  check(api.getState().CALC_FEE_BP === expectedDefaultBp,
+    `calculator defaults to median public pool fee (${expectedDefaultBp / 100}%)`);
+  check(api.medianPublicPoolFeeBp([]) === 500, 'medianPublicPoolFeeBp falls back to 5% (500 bp) when no pools exist');
   check(calcText.includes('equiv. / year'), 'calculator displays tSEQ equiv. / year');
   check(calcText.includes('1K') && calcText.includes('10K') && !calcText.includes('minimum 40,000'),
     'calculator uses 1K+ presets with no false 40,000 tSEQ delegator minimum warning');
@@ -584,6 +609,27 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
     'revenue card shows 100% real fees and explicit APY units in legend');
   check(!revText.includes('Simulated (excluded)') && !calcText.includes('Simulated'),
     'main Rewards Studio NEVER displays simulated Levo figures');
+
+  // Interactive fee presets + custom % calculation tests (on isolated fixture env so main state stays clean)
+  const calcEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE);
+  await Promise.all([calcEnv.api.load(), calcEnv.api.loadEconomics()]);
+  const btnSolo = findNodes(calcEnv.n['calc-card'], (x) => x.tagName === 'BUTTON' && x.textContent === '0% (Solo)')[0];
+  btnSolo.onclick();
+  check(calcEnv.api.getState().CALC_FEE_BP === 0 && calcEnv.n['calc-card'].textContent.includes('net of 0% pool fee'),
+    'clicking 0% (Solo) fee pill sets 0% pool fee and recalculates output');
+  const btnTen = findNodes(calcEnv.n['calc-card'], (x) => x.tagName === 'BUTTON' && x.textContent === '10%')[0];
+  btnTen.onclick();
+  check(calcEnv.api.getState().CALC_FEE_BP === 1000 && calcEnv.n['calc-card'].textContent.includes('net of 10% pool fee'),
+    'clicking 10% fee pill sets 10% pool fee and recalculates output');
+  const custIn = findNodes(calcEnv.n['calc-card'], (x) => x.id === 'calc-fee-custom')[0];
+  custIn.value = '7.5';
+  custIn.oninput();
+  check(calcEnv.api.getState().CALC_FEE_BP === 750 && calcEnv.n['calc-card'].textContent.includes('net of 7.5% pool fee'),
+    'typing 7.5 into custom % input sets 7.5% pool fee and updates output');
+  custIn.value = '99';
+  custIn.oninput();
+  check(calcEnv.api.getState().CALC_FEE_BP === 5000 && calcEnv.n['calc-card'].textContent.includes('net of 50% pool fee'),
+    'custom % input clamps values above 50% cleanly to 50%');
 
   const ann = api.computeCalcEstimate(100000, 500, 2.0, 0.2, 'annual');
   check(Math.abs(ann.netApyPct - 1.9) < 1e-9 && Math.abs(ann.estTseq - 1900) < 1e-9 && Math.abs(ann.estUsd - 380) < 1e-9,
@@ -710,6 +756,17 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
   const posText = capEnv.n['position-bar'].textContent;
   check(posText.includes('Bonded stake: 5,000 tSEQ') && posText.includes('Liquid balance: 120 tSEQ') && posText.includes('Refundable record deposit'),
     'position bar renders Bonded stake, Liquid balance, and Refundable record deposit from real wallet schema');
+
+  // Connected wallet delegated to splitSigner (2% fee) auto-syncs calculator fee & shows Your pool (2%) pill without clobbering manual edits
+  const yoursPill = findNodes(capEnv.n['calc-card'], (x) => x.id === 'calc-fee-yours')[0];
+  check(yoursPill && yoursPill.textContent === 'Your pool (2%)' && yoursPill.className.includes('active')
+    && capEnv.api.getState().CALC_FEE_BP === 200,
+    'connected wallet delegated to 2% pool shows active Your pool (2%) pill and auto-sets calculator fee to 2%');
+  const tenPillCap = findNodes(capEnv.n['calc-card'], (x) => x.tagName === 'BUTTON' && x.textContent === '10%')[0];
+  tenPillCap.onclick();
+  await capEnv.api.refreshWalletDetails();
+  check(capEnv.api.getState().CALC_FEE_BP === 1000 && capEnv.api.getState().CALC_FEE_USER_EDITED === true,
+    'manual calculator fee edit is preserved across wallet refreshes');
 
   // Dedicated Claim Pool Rewards drawer (NEVER opens Leave Staking Pool!)
   const claimPosBtn = findNodes(capEnv.n['position-bar'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Claim Pool Rewards');

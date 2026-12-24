@@ -101,9 +101,16 @@
     font-weight:500;
     padding:6px 11px;
     border-radius:8px;
-    transition:background .14s,color .14s;
+    border:1px solid transparent;
+    transition:background .14s,color .14s,border-color .14s;
   }
   .topnav a:hover{color:var(--txt);background:var(--panel-2);text-decoration:none}
+  .topnav a.active,.topnav a[aria-current="page"]{
+    color:var(--amber);
+    background:var(--amber-bg);
+    border-color:var(--amber-line);
+    font-weight:600;
+  }
 
   .appbar-right{
     display:flex;
@@ -347,50 +354,41 @@
   .btn-ghost:hover{color:var(--txt);background:var(--panel-2);border-color:var(--line-strong)}
   .btn-xs{padding:4px 9px;font-size:12px;border-radius:7px;font-weight:500}
 
-  /* Pools Section Header & Segmented Toggle */
+  /* Pools Section Header */
   .pools-section{margin-top:28px}
   .pools-toolbar{
     display:flex;
     flex-wrap:wrap;
     align-items:center;
     justify-content:space-between;
-    gap:12px 16px;
+    gap:10px 16px;
     margin-bottom:14px;
   }
-  .seg-toggle{
+  .pools-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .pools-head h2{
+    margin:0;
+    font-size:20px;
+    font-weight:700;
+    letter-spacing:-.01em;
+  }
+  .pools-count{
     display:inline-flex;
-    background:var(--panel);
-    border:1px solid var(--line);
-    border-radius:11px;
-    padding:3px;
-    gap:3px;
-    max-width:100%;
-  }
-  .seg-btn{
-    border:0;
-    background:transparent;
-    color:var(--dim);
-    font-size:13.5px;
-    font-weight:600;
-    padding:7px 14px;
-    border-radius:8px;
-    cursor:pointer;
-    transition:background .14s,color .14s;
-    white-space:nowrap;
-  }
-  .seg-btn:hover{color:var(--txt)}
-  .seg-btn.active{background:var(--panel-2);color:var(--txt);box-shadow:0 1px 2px rgba(0,0,0,.35)}
-  .seg-btn .cnt{
-    display:inline-block;
-    margin-left:6px;
-    padding:1px 7px;
+    align-items:center;
+    justify-content:center;
+    min-width:24px;
+    padding:2px 9px;
     border-radius:999px;
-    font-size:11.5px;
-    background:var(--inset);
-    color:var(--dim);
+    font-size:12px;
+    font-weight:600;
+    background:var(--amber-bg);
+    border:1px solid var(--amber-line);
+    color:var(--amber);
     font-variant-numeric:tabular-nums;
   }
-  .seg-btn.active .cnt{background:var(--amber-bg);color:var(--amber)}
 
   .sort-wrap{display:flex;align-items:center;gap:8px}
   .sort-wrap label{font-size:12.5px;color:var(--faint)}
@@ -404,17 +402,6 @@
     cursor:pointer;
   }
   .sort-select:focus{outline:1px solid var(--amber);border-color:var(--amber)}
-
-  .private-callout{
-    background:#211910;
-    border:1px solid #59441a;
-    border-radius:var(--radius);
-    padding:14px 18px;
-    margin-bottom:14px;
-    font-size:13.5px;
-    color:#e7d5a8;
-  }
-  .private-callout strong{color:var(--amber)}
 
   /* Responsive Native Pool Cards */
   .pool-list{display:flex;flex-direction:column;gap:14px}
@@ -670,22 +657,90 @@
   }
   .calc-controls{
     display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .calc-ctrl-head{
+    display:flex;
     flex-wrap:wrap;
     align-items:center;
     justify-content:space-between;
-    gap:10px;
-    margin-bottom:14px;
+    gap:8px;
   }
-  .calc-pool-select{
-    flex:1 1 200px;
-    min-width:0;
+  .calc-ctrl-label{
+    font-size:12px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--faint);
+  }
+  .calc-fee-row{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:6px;
+  }
+  .fee-btn{
+    padding:5px 10px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--inset);
+    color:var(--dim);
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:background .14s,border-color .14s,color .14s;
+  }
+  .fee-btn:hover,.fee-btn.active{
+    border-color:var(--amber-line);
+    color:var(--amber);
+    background:var(--amber-bg);
+  }
+  .fee-btn-yours{
+    border-color:var(--ok-line);
+    color:var(--ok);
+    background:var(--ok-bg);
+  }
+  .fee-btn-yours:hover,.fee-btn-yours.active{
+    border-color:var(--ok);
+    color:var(--ok);
+    background:rgba(52,211,153,.2);
+  }
+  .calc-fee-custom{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
     background:var(--inset);
     border:1px solid var(--line);
-    border-radius:9px;
-    padding:8px 11px;
-    font-size:13px;
-    color:var(--txt);
+    border-radius:8px;
+    padding:4px 8px;
+    transition:border-color .14s,background .14s;
   }
+  .calc-fee-custom:focus-within,.calc-fee-custom.active{
+    border-color:var(--amber-line);
+    background:var(--amber-bg);
+  }
+  .calc-fee-input{
+    width:62px;
+    border:0;
+    background:transparent;
+    color:var(--txt);
+    font-size:12.5px;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    outline:none;
+    padding:1px 0;
+    -moz-appearance:textfield;
+    appearance:textfield;
+  }
+  .calc-fee-input::-webkit-inner-spin-button,.calc-fee-input::-webkit-outer-spin-button{
+    -webkit-appearance:none;
+    margin:0;
+  }
+  .calc-fee-input::placeholder{color:var(--faint);font-weight:500}
+  .calc-fee-pct{font-size:12px;font-weight:600;color:var(--dim)}
   .period-toggle{
     display:inline-flex;
     background:var(--inset);
@@ -1121,17 +1176,18 @@
   }
   @media (max-width:720px){
     .appbar-in{padding:10px 14px;gap:10px}
-    .topnav{order:3;width:100%;gap:2px;border-top:1px solid var(--line);padding-top:8px}
-    .topnav a{padding:5px 9px;font-size:13px}
+    .topnav{order:3;width:100%;gap:3px;border-top:1px solid var(--line);padding-top:8px}
+    .topnav a{padding:5px 8px;font-size:13px}
     .wrap{padding:20px 14px 56px}
     .stat{padding:12px 13px}
     .stat-v{font-size:18px;white-space:normal;overflow:visible;text-overflow:clip}
     .econ-assets{grid-template-columns:repeat(2,minmax(0,1fr))}
     .steps-strip{grid-template-columns:1fr;gap:10px;padding:12px 14px}
-    .pools-toolbar{flex-direction:column;align-items:stretch}
-    .seg-toggle{width:100%}
-    .seg-btn{flex:1;text-align:center;padding:7px 8px;font-size:12.5px}
-    .sort-wrap{justify-content:space-between}
+    .pools-toolbar{gap:8px 10px}
+    .pools-head{gap:7px}
+    .pools-head h2{font-size:18px}
+    .sort-wrap{margin-left:auto;gap:6px}
+    .sort-select{padding:6px 9px;font-size:12.5px}
     .pool-card{padding:15px 14px}
     .pc-cta-wrap{width:100%}
     .pc-cta-wrap .btn{width:100%}
@@ -1162,15 +1218,16 @@
 
 <header class="appbar">
   <div class="appbar-in">
-    <a class="brand" href="/pools/">
+    <a class="brand" href="/">
       <img id="brand-logo" src="/explorer/img/icons/SequentiaTestnet-menu-logo.svg" alt="Sequentia">
       <h1>Staking <span class="t">pools</span></h1>
     </a>
     <nav class="topnav" aria-label="Sequentia ecosystem">
       <a href="/wallet/">Wallet</a>
       <a href="/dex/">SeqDEX</a>
+      <a href="/pools/" class="active" aria-current="page">Pools</a>
       <a href="/explorer/">Explorer</a>
-      <a href="/faucet" id="nav-faucet">Faucet</a>
+      <a href="/faucet/" id="nav-faucet">Faucet</a>
     </nav>
     <div class="appbar-right">
       <button type="button" class="wallet-pill" id="btn-wallet">
@@ -1216,9 +1273,9 @@
 
   <section class="pools-section" id="pools">
     <div class="pools-toolbar">
-      <div class="seg-toggle" role="tablist" aria-label="Pool directory view">
-        <button type="button" class="seg-btn active" id="tab-public" role="tab" aria-selected="true">Public Pools <span class="cnt" id="cnt-public">0</span></button>
-        <button type="button" class="seg-btn" id="tab-private" role="tab" aria-selected="false">Solo / Private Producers <span class="cnt" id="cnt-private">0</span></button>
+      <div class="pools-head">
+        <h2>Public Pools</h2>
+        <span class="pools-count" id="cnt-public">0</span>
       </div>
       <div class="sort-wrap">
         <label for="sort-select">Sort by</label>
@@ -1229,9 +1286,6 @@
           <option value="delegators">Most Delegators</option>
         </select>
       </div>
-    </div>
-    <div id="private-notice" class="private-callout" hidden>
-      <strong>Solo &amp; private producers:</strong> These signers have not committed an on-chain payout policy and keep 100% of block rewards. Do not delegate to them. If your wallet is currently delegated to one of these keys, leave immediately.
     </div>
     <div class="pool-list" id="pool-list"></div>
     <p class="status" id="status">Loading…</p>
@@ -1341,15 +1395,24 @@ const DOWNLOADS_URL = '/download/';
 const LOCAL_HELP_URL = 'https://github.com/ConcatenaLabs/sequentia-connect#readme';
 const ACTIVE_DEL_STATES = new Set(['in-pool', 'waiting', 'leaving']);
 
+const CALC_FEE_PRESETS = [
+  { bp: 0, label: '0% (Solo)' },
+  { bp: 300, label: '3%' },
+  { bp: 500, label: '5% (Typical)' },
+  { bp: 1000, label: '10%' },
+];
+
 let DATA = null;
 let ECON = null;
 let SORT = { key: 'weight', desc: true };
-let POOL_TAB = 'public'; // 'public' | 'private'
 let OPEN_POOL = null;
 let ONCHAIN_OPEN = false;
 let ONCHAIN_TAB = 'txs'; // 'txs' | 'assets' | 'cli'
 let CALC_STAKE = 50000;
-let CALC_POOL = '';
+let CALC_FEE_BP = 500;
+let CALC_FEE_USER_EDITED = false;
+let CALC_FEE_SEEDED = false;
+let CALC_FEE_SYNCED_SIGNER = null;
 let CALC_PERIOD = 'annual'; // 'annual' | 'monthly'
 let econReqId = 0;
 let econAbort = null;
@@ -2569,6 +2632,8 @@ function attachConnectorEvents(conn) {
     DRAWER_REQ_ID += 1;
     WALLET_STATE = emptyWalletState();
     CLAIMED_SIGNERS.clear();
+    CALC_FEE_SYNCED_SIGNER = null;
+    if (!CALC_FEE_USER_EDITED && DATA) CALC_FEE_BP = medianPublicPoolFeeBp(DATA.pools);
     DRAWER_DONE = null;
     DRAWER_BUSY = false;
     renderWalletChrome();
@@ -2706,6 +2771,8 @@ function disconnectWallet() {
   STORE.set(CHOICE_KEY, 'none');
   WALLET_STATE = emptyWalletState();
   CLAIMED_SIGNERS.clear();
+  CALC_FEE_SYNCED_SIGNER = null;
+  if (!CALC_FEE_USER_EDITED && DATA) CALC_FEE_BP = medianPublicPoolFeeBp(DATA.pools);
   DRAWER_DONE = null;
   renderWalletChrome();
   if (DATA) renderPoolsAndHero();
@@ -3472,34 +3539,17 @@ function renderPoolsAndHero() {
   renderWalletChrome();
 
   const cntPub = $('cnt-public');
-  const cntPriv = $('cnt-private');
   if (cntPub) cntPub.textContent = String(declared.length);
-  if (cntPriv) cntPriv.textContent = String(privates.length || others);
-
-  const tabPub = $('tab-public');
-  const tabPriv = $('tab-private');
-  if (tabPub) {
-    tabPub.className = 'seg-btn' + (POOL_TAB === 'public' ? ' active' : '');
-    if (typeof tabPub.setAttribute === 'function') tabPub.setAttribute('aria-selected', POOL_TAB === 'public' ? 'true' : 'false');
-  }
-  if (tabPriv) {
-    tabPriv.className = 'seg-btn' + (POOL_TAB === 'private' ? ' active' : '');
-    if (typeof tabPriv.setAttribute === 'function') tabPriv.setAttribute('aria-selected', POOL_TAB === 'private' ? 'true' : 'false');
-  }
-  const privNotice = $('private-notice');
-  if (privNotice) privNotice.hidden = POOL_TAB !== 'private';
 
   const sortVal = (p, k) => {
     if (k === 'fee') return feeValue(p.policy_in_force);
     if (k === 'reliability') return p.reliability === undefined ? -1 : p.reliability;
     return p[k] === undefined ? -1 : p[k];
   };
-  const activeList = (POOL_TAB === 'private' ? privates : declared).slice().sort((a, b) => {
-    if (POOL_TAB === 'public') {
-      const as = production(a) === 'stopped';
-      const bs = production(b) === 'stopped';
-      if (as !== bs) return as ? 1 : -1;
-    }
+  const activeList = declared.slice().sort((a, b) => {
+    const as = production(a) === 'stopped';
+    const bs = production(b) === 'stopped';
+    if (as !== bs) return as ? 1 : -1;
     const av = sortVal(a, SORT.key);
     const bv = sortVal(b, SORT.key);
     if (av === bv) return String(a.signer) < String(b.signer) ? -1 : 1;
@@ -3512,28 +3562,20 @@ function renderPoolsAndHero() {
   if (listEl) {
     if (!activeList.length) {
       const empty = domEl('div', 'empty-card');
-      if (POOL_TAB === 'public') {
-        empty.appendChild(domEl('h3', '', 'No public pools yet.'));
-        const ep = domEl('p');
-        ep.appendChild(document.createTextNode(others + ' staker' + (others === 1 ? '' : 's') +
-          ' produce blocks for themselves. A pool appears here when an operator announces a payout policy in Sequentia Core (Staking tab, '));
-        ep.appendChild(domEl('strong', '', 'Run a staking pool'));
-        ep.appendChild(document.createTextNode(').'));
-        empty.appendChild(ep);
-      } else {
-        empty.appendChild(domEl('h3', '', 'No solo or private producers listed.'));
-        empty.appendChild(domEl('p', '', 'Every active signer on this feed has declared a public payout policy.'));
-      }
+      empty.appendChild(domEl('h3', '', 'No public pools yet.'));
+      const ep = domEl('p');
+      ep.appendChild(document.createTextNode(others + ' staker' + (others === 1 ? '' : 's') +
+        ' produce blocks for themselves. A pool appears here when an operator announces a payout policy in Sequentia Core (Staking tab, '));
+      ep.appendChild(domEl('strong', '', 'Run a staking pool'));
+      ep.appendChild(document.createTextNode(').'));
+      empty.appendChild(ep);
       setChildren(listEl, [empty]);
     } else {
       setChildren(listEl, activeList.map((p) => buildPoolCard(p, d, sharedOpening, assetLookup)));
     }
   }
 
-  const producingDeclared = declared.filter((p) => production(p) !== 'stopped' && p.policy_in_force && (p.policy_in_force.mode === 'split' || p.policy_in_force.mode === 'lottery'));
-  if (!CALC_POOL && producingDeclared.length) {
-    CALC_POOL = producingDeclared[0].signer;
-  }
+  syncCalcFeeDefault();
 
   const readAt = asNum(d.generated_at);
   const at = new Date((readAt || Date.now() / 1000) * 1000);
@@ -3541,9 +3583,8 @@ function renderPoolsAndHero() {
   if (stEl) {
     stEl.className = 'status';
     const stopped = declared.filter((p) => production(p) === 'stopped').length;
-    stEl.textContent = declared.length + ' public pool' + (declared.length === 1 ? '' : 's') + ', ' +
-      (stopped ? (stopped + ' not producing, ') : '') +
-      others + ' solo / private staker' + (others === 1 ? '' : 's') + '. Height ' +
+    stEl.textContent = declared.length + ' public pool' + (declared.length === 1 ? '' : 's') +
+      (stopped ? (', ' + stopped + ' not producing') : '') + ' · Height ' +
       (asNum(d.height) || 0).toLocaleString('en-US') + ', read at ' + at.toLocaleTimeString('en-GB') + '.';
   }
 
@@ -3554,6 +3595,50 @@ function renderPoolsAndHero() {
 // =========================================================================
 // Rewards Studio: Interactive Calculator + Plain-English Revenue Source Bar
 // =========================================================================
+function medianPublicPoolFeeBp(pools) {
+  const fees = (Array.isArray(pools) ? pools : [])
+    .filter((p) => p && p.declared !== false && production(p) !== 'stopped'
+      && p.policy_in_force && (p.policy_in_force.mode === 'split' || p.policy_in_force.mode === 'lottery')
+      && asNum(p.policy_in_force.commission_bp) !== null)
+    .map((p) => Math.max(0, Math.min(5000, Math.round(p.policy_in_force.commission_bp))))
+    .sort((a, b) => a - b);
+  if (!fees.length) return 500;
+  const mid = Math.floor(fees.length / 2);
+  return fees.length % 2 === 1 ? fees[mid] : Math.round((fees[mid - 1] + fees[mid]) / 2);
+}
+
+function connectedPoolFeeInfo() {
+  const delSigner = activeDelegatedSigner();
+  if (!delSigner || !DATA || !Array.isArray(DATA.pools)) return null;
+  const pool = DATA.pools.find((p) => p && p.signer === delSigner);
+  if (!pool || pool.declared === false || !pool.policy_in_force) return null;
+  if (pool.policy_in_force.mode !== 'split' && pool.policy_in_force.mode !== 'lottery') return null;
+  const bp = asNum(pool.policy_in_force.commission_bp);
+  if (bp === null || bp < 0 || bp > 10000) return null;
+  return { signer: delSigner, bp: Math.round(bp) };
+}
+
+function syncCalcFeeDefault() {
+  if (CALC_FEE_USER_EDITED) return;
+  const connPool = connectedPoolFeeInfo();
+  if (connPool) {
+    if (CALC_FEE_SYNCED_SIGNER !== connPool.signer) {
+      CALC_FEE_BP = connPool.bp;
+      CALC_FEE_SYNCED_SIGNER = connPool.signer;
+    }
+    return;
+  }
+  if (CALC_FEE_SYNCED_SIGNER !== null) {
+    CALC_FEE_SYNCED_SIGNER = null;
+    if (DATA) CALC_FEE_BP = medianPublicPoolFeeBp(DATA.pools);
+    return;
+  }
+  if (!CALC_FEE_SEEDED && DATA) {
+    CALC_FEE_BP = medianPublicPoolFeeBp(DATA.pools);
+    CALC_FEE_SEEDED = true;
+  }
+}
+
 function computeCalcEstimate(stakeTseq, feeBp, grossApyPct, tseqPriceUsd, period) {
   if (grossApyPct === null || stakeTseq <= 0) return null;
   const feeFrac = Math.min(1, Math.max(0, (asNum(feeBp) ?? 0) / 10000));
@@ -3602,13 +3687,15 @@ function renderCalculatorCard() {
   const card = $('calc-card');
   if (!card) return;
   const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-  if (activeEl && (activeEl.id === 'calc-amount' || activeEl.id === 'calc-slider' || activeEl.id === 'calc-pool') && $('calc-output-wrap')) {
+  if (activeEl && (activeEl.id === 'calc-amount' || activeEl.id === 'calc-slider' || activeEl.id === 'calc-fee-custom') && $('calc-output-wrap')) {
     renderCalculatorOutputOnly();
     return;
   }
   const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
-  const declared = (DATA && Array.isArray(DATA.pools) ? DATA.pools : [])
-    .filter((p) => p.declared !== false && production(p) !== 'stopped' && p.policy_in_force && (p.policy_in_force.mode === 'split' || p.policy_in_force.mode === 'lottery'));
+  const connPool = connectedPoolFeeInfo();
+  const yoursMatches = !!(connPool && CALC_FEE_BP === connPool.bp);
+  const presetMatches = !yoursMatches && CALC_FEE_PRESETS.some((pr) => pr.bp === CALC_FEE_BP);
+  const isCustomFee = !yoursMatches && !presetMatches;
 
   const kids = [];
   const top = domEl('div', 'studio-card-top');
@@ -3664,24 +3751,8 @@ function renderCalculatorCard() {
   kids.push(slider);
 
   const ctrls = domEl('div', 'calc-controls');
-  const sel = domEl('select', 'calc-pool-select');
-  sel.id = 'calc-pool';
-  if (typeof sel.setAttribute === 'function') sel.setAttribute('aria-label', 'Choose pool for estimate');
-  for (const p of declared) {
-    const opt = domEl('option', '', poolDisplayName(p.signer, true) + ' (' + modePlain(p.policy_in_force) + ' · ' + feeText(p.policy_in_force) + ' fee)');
-    opt.value = p.signer;
-    if (CALC_POOL === p.signer) opt.selected = true;
-    sel.appendChild(opt);
-  }
-  const soloOpt = domEl('option', '', 'Solo staking (0% pool fee)');
-  soloOpt.value = '__solo__';
-  if (CALC_POOL === '__solo__' || !declared.length) soloOpt.selected = true;
-  sel.appendChild(soloOpt);
-  sel.onchange = () => {
-    CALC_POOL = sel.value;
-    renderCalculatorOutputOnly();
-  };
-  ctrls.appendChild(sel);
+  const ctrlHead = domEl('div', 'calc-ctrl-head');
+  ctrlHead.appendChild(domEl('span', 'calc-ctrl-label', 'Pool fee'));
 
   const perWrap = domEl('div', 'period-toggle');
   const annBtn = domEl('button', 'period-btn' + (CALC_PERIOD === 'annual' ? ' active' : ''), 'Annual');
@@ -3692,7 +3763,78 @@ function renderCalculatorCard() {
   monBtn.onclick = () => { CALC_PERIOD = 'monthly'; renderCalculatorCard(); };
   perWrap.appendChild(annBtn);
   perWrap.appendChild(monBtn);
-  ctrls.appendChild(perWrap);
+  ctrlHead.appendChild(perWrap);
+  ctrls.appendChild(ctrlHead);
+
+  const feeRow = domEl('div', 'calc-fee-row');
+  feeRow.id = 'calc-fee-row';
+  if (typeof feeRow.setAttribute === 'function') {
+    feeRow.setAttribute('role', 'group');
+    feeRow.setAttribute('aria-label', 'Pool fee percentage');
+  }
+  const feeBtns = [];
+  if (connPool) {
+    const yb = domEl('button', 'fee-btn fee-btn-yours' + (yoursMatches ? ' active' : ''), 'Your pool (' + feePct(connPool.bp) + ')');
+    yb.id = 'calc-fee-yours';
+    yb.type = 'button';
+    if (typeof yb.setAttribute === 'function') yb.setAttribute('aria-pressed', yoursMatches ? 'true' : 'false');
+    yb.onclick = () => {
+      CALC_FEE_BP = connPool.bp;
+      CALC_FEE_USER_EDITED = true;
+      renderCalculatorCard();
+    };
+    feeRow.appendChild(yb);
+    feeBtns.push({ btn: yb, bp: connPool.bp, baseCls: 'fee-btn fee-btn-yours', isYours: true });
+  }
+  for (const pr of CALC_FEE_PRESETS) {
+    const isAct = !yoursMatches && CALC_FEE_BP === pr.bp;
+    const fb = domEl('button', 'fee-btn' + (isAct ? ' active' : ''), pr.label);
+    fb.type = 'button';
+    if (typeof fb.setAttribute === 'function') {
+      fb.setAttribute('data-fee-bp', String(pr.bp));
+      fb.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    }
+    fb.onclick = () => {
+      CALC_FEE_BP = pr.bp;
+      CALC_FEE_USER_EDITED = true;
+      renderCalculatorCard();
+    };
+    feeRow.appendChild(fb);
+    feeBtns.push({ btn: fb, bp: pr.bp, baseCls: 'fee-btn', isYours: false });
+  }
+
+  const customWrap = domEl('div', 'calc-fee-custom' + (isCustomFee ? ' active' : ''));
+  const customIn = domEl('input', 'calc-fee-input');
+  customIn.id = 'calc-fee-custom';
+  customIn.type = 'number';
+  customIn.min = '0';
+  customIn.max = '50';
+  customIn.step = '0.5';
+  customIn.placeholder = 'Custom';
+  customIn.value = isCustomFee ? (CALC_FEE_BP / 100).toFixed(2).replace(/\.?0+$/, '') : '';
+  if (typeof customIn.setAttribute === 'function') customIn.setAttribute('aria-label', 'Custom pool fee percentage');
+  customIn.oninput = () => {
+    const raw = String(customIn.value ?? '').trim();
+    if (raw === '') return;
+    const v = Number(raw);
+    if (!Number.isFinite(v)) return;
+    const clamped = Math.min(50, Math.max(0, v));
+    CALC_FEE_BP = Math.round(clamped * 100);
+    CALC_FEE_USER_EDITED = true;
+    const ym = !!(connPool && CALC_FEE_BP === connPool.bp);
+    const pm = !ym && CALC_FEE_PRESETS.some((pr) => pr.bp === CALC_FEE_BP);
+    for (const item of feeBtns) {
+      const act = item.isYours ? ym : (!ym && CALC_FEE_BP === item.bp);
+      item.btn.className = item.baseCls + (act ? ' active' : '');
+      if (typeof item.btn.setAttribute === 'function') item.btn.setAttribute('aria-pressed', act ? 'true' : 'false');
+    }
+    customWrap.className = 'calc-fee-custom' + (!ym && !pm ? ' active' : '');
+    renderCalculatorOutputOnly();
+  };
+  customWrap.appendChild(customIn);
+  customWrap.appendChild(domEl('span', 'calc-fee-pct', '%'));
+  feeRow.appendChild(customWrap);
+  ctrls.appendChild(feeRow);
   kids.push(ctrls);
 
   const outWrap = domEl('div');
@@ -3708,9 +3850,7 @@ function renderCalculatorOutputOnly() {
   const chain = DATA ? DATA.chain : 'test';
   const ticker = tickerOf(chain);
   const main = isMainnet(chain);
-  const pools = DATA && Array.isArray(DATA.pools) ? DATA.pools : [];
-  const selectedPool = CALC_POOL && CALC_POOL !== '__solo__' ? pools.find((p) => p.signer === CALC_POOL) : null;
-  const feeBp = selectedPool && selectedPool.policy_in_force ? (asNum(selectedPool.policy_in_force.commission_bp) ?? 0) : 0;
+  const feeBp = Math.min(10000, Math.max(0, asNum(CALC_FEE_BP) ?? 500));
   const grossApy = liveGrossApy();
   const tseqPrice = ECON && ECON.price_status === 'ok' && ECON.staking ? asNum(ECON.staking.tseq_price_usd) : null;
 
@@ -4173,6 +4313,12 @@ function renderOnChainDrawer() {
 
   if (summary) {
     const parts = [];
+    const totalStakers = (DATA && asNum(DATA.stakers) !== null)
+      ? asNum(DATA.stakers)
+      : (e && e.staking && asNum(e.staking.stakers) !== null ? asNum(e.staking.stakers) : null);
+    if (totalStakers !== null && totalStakers > 0) {
+      parts.push(Math.round(totalStakers).toLocaleString('en-US') + ' active stakers');
+    }
     if (confirmedDrips.length) parts.push(confirmedDrips.length + ' recent reward txs');
     parts.push('6 fee assets');
     parts.push('BTC L1 batches');
@@ -5242,11 +5388,6 @@ function wireUi() {
       else { PENDING_POOL = null; openDrawer('connect'); }
     };
   }
-  const tabPub = $('tab-public');
-  if (tabPub) tabPub.onclick = () => { POOL_TAB = 'public'; renderPoolsAndHero(); };
-  const tabPriv = $('tab-private');
-  if (tabPriv) tabPriv.onclick = () => { POOL_TAB = 'private'; renderPoolsAndHero(); };
-
   const sortSel = $('sort-select');
   if (sortSel) {
     sortSel.onchange = () => {
