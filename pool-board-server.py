@@ -102,7 +102,8 @@ HANDLER_TIMEOUT = 10
 #: vendor modules load on demand for mobile wallet pairing; connect-src allows
 #: the local sequentia-connect loopback daemon and Nostr Connect pairing relays.
 HTML_CSP = (
-    "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "default-src 'none'; base-uri 'none'; form-action 'none'; "
+    "script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
     "img-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* "
     "wss://relay.primal.net wss://relay.damus.io; frame-ancestors 'none'"
 )

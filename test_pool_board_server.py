@@ -488,7 +488,8 @@ class TestHttp(unittest.TestCase):
             self.assertIn(b"<title>", body)
             lower = {k.lower(): v for k, v in headers.items()}
             csp = lower.get("content-security-policy", "")
-            for directive in ("default-src 'none'", "script-src 'self' 'unsafe-inline'",
+            for directive in ("default-src 'none'", "base-uri 'none'", "form-action 'none'",
+                              "script-src 'self' 'unsafe-inline'",
                               "style-src 'unsafe-inline'", "img-src 'self'",
                               "connect-src 'self' http://127.0.0.1:* http://localhost:* "
                               "wss://relay.primal.net wss://relay.damus.io",
@@ -599,8 +600,12 @@ class TestPageContract(unittest.TestCase):
         for tok in ("sequentia-wallet-extension", "sequentia-web-wallet",
                     "sequentia-connect", "nostrconnect://", "BroadcastChannel",
                     "delegateToPool", "undelegatePool", "getDelegationState",
-                    "claimPoolRewards", "started_at"):
+                    "claimPoolRewards", "started_at", "poolSigner", "stakedAtoms",
+                    "liquidTseqAtoms", "recordAtoms", "stakerPubkey",
+                    "seqpools_local_session", "seqpools_local_url",
+                    "/^0[23][0-9a-f]{64}$/i"):
             self.assertIn(tok, page, "index.html missing wallet/economics contract %s" % tok)
+        self.assertNotIn("seqdex.local.", page, "pool board must not share seqdex localStorage keys")
 
     def test_page_does_not_identify_a_pool_by_its_opening(self):
         page = (HERE / "index.html").read_text()

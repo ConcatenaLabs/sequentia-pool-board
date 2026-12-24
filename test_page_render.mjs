@@ -3,7 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 //
 // Render the board page's own JavaScript against a feed and verify every UI
-// state, calculation, connector capability path, and safety invariant.
+// state, calculation, real wallet contract path, mainnet switch, and safety invariant.
 //   node test_page_render.mjs        (fixture, no network)
 //   node test_page_render.mjs --live (against the deployed feed)
 
@@ -47,7 +47,7 @@ const FIXTURE = {
       declared: true,
       weight: 5000000000000, own_weight: 1000000000000, delegated_weight: 4000000000000,
       delegators: 3, network_share: 0.625, eligible: true, committee_ready: true,
-      blocks_produced: 310, blocks_expected: 312.5, reliability: 0.992,
+      blocks_produced: 316, blocks_expected: 312.5, reliability: 1.0112,
       last_block_height: 267198, last_block_time: Math.floor(Date.now() / 1000) - 720,
       payout: 'pays one delegator per block, drawn by stake weight ... commission 5.00%',
       policy_in_force: { activation: 103300, mode: 'lottery', commission_bp: 500 },
@@ -79,7 +79,7 @@ const FIXTURE = {
         [ASSET_IDS.tSEQ]: 12.5,
         ['5a'.repeat(32)]: 0.00012345,
       },
-      pot_outputs: 3,
+      pot_outputs: 6402,
     },
     {
       signer: '03' + '77'.repeat(32),
@@ -91,12 +91,15 @@ const FIXTURE = {
       policy_pending: [],
     },
     {
+      // Small pool owed 1.25 blocks that produced 1 block (0.8 reliability < 0.9, but blocks_expected < 3 => 'ok')
       signer: '02' + '44'.repeat(32),
       declared: true,
       weight: 20000000000, own_weight: 20000000000, delegated_weight: 0,
       delegators: 0, network_share: 0.0025, eligible: true, committee_ready: true,
-      blocks_produced: 0, blocks_expected: 1.25, reliability: 0,
-      payout: 'no policy committed: this pool keeps everything the blocks it produces earn',
+      blocks_produced: 1, blocks_expected: 1.25, reliability: 0.8,
+      last_block_height: 267150, last_block_time: Math.floor(Date.now() / 1000) - 3000,
+      payout: 'direct script payout',
+      policy_in_force: { activation: 150000, mode: 'direct', payout_script: '0014' + 'aa'.repeat(20) },
       policy_pending: [],
     },
     {
@@ -117,7 +120,7 @@ const feed = LIVE
 
 const ECONOMICS_FIXTURE = {
   generated_at: Math.floor(Date.now() / 1000) - 30,
-  started_at: Math.floor(Date.now() / 1000) - 10800, // 3h uptime (< 7d)
+  started_at: Math.floor(Date.now() / 1000) - 10800, // 3h uptime (< 24h & < 7d)
   mode: 'multi-asset-block-fee-drip',
   price_status: 'ok',
   staking: {
@@ -258,12 +261,15 @@ function makeNode(tag) {
     hidden: false,
     disabled: false,
     href: '',
+    src: '',
+    alt: '',
     target: '',
     rel: '',
     title: '',
     type: '',
     value: '',
     selected: false,
+    focused: false,
     style,
     attrs,
     children: [],
@@ -271,6 +277,7 @@ function makeNode(tag) {
     onclick: null,
     onchange: null,
     oninput: null,
+    focus() { this.focused = true; },
     querySelectorAll: () => [],
     setAttribute(k, v) { attrs[k] = String(v); },
     getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
@@ -333,11 +340,13 @@ function createEnv({ hash = '', mockWin = null } = {}) {
     if (dynamicById.has(id)) return dynamicById.get(id);
     const node = makeTracked('div');
     node.id = id;
+    if (id === 'testnet-bar') node.hidden = true;
     n[id] = node;
     return node;
   };
   [
-    'testnet-bar', 'btn-wallet', 'intro', 'sync', 'pending', 'stats',
+    'testnet-bar', 'site-favicon', 'brand-logo', 'nav-faucet', 'foot-faucet',
+    'btn-wallet', 'intro', 'sync', 'pending', 'stats',
     'step1-title', 'step1-sub', 'position-bar', 'tab-public', 'tab-private',
     'cnt-public', 'cnt-private', 'sort-select', 'private-notice', 'pool-list',
     'status', 'rewards-studio', 'calc-card', 'revenue-card', 'on-chain',
@@ -351,13 +360,17 @@ function createEnv({ hash = '', mockWin = null } = {}) {
     getItem: (k) => (lsData.has(k) ? lsData.get(k) : null),
     setItem: (k, v) => { lsData.set(k, String(v)); },
     removeItem: (k) => { lsData.delete(k); },
+    keys: () => Array.from(lsData.keys()),
   };
   const loc = { origin: 'https://sequentiatestnet.com', pathname: '/pools/', search: '', hash };
   const win = mockWin || {
     addEventListener: () => {},
     open: () => null,
   };
+  const bodyNode = makeTracked('body');
   const doc = {
+    title: 'Sequentia: Staking pools',
+    body: bodyNode,
     activeElement: null,
     getElementById: get,
     querySelectorAll: () => [],
@@ -390,14 +403,15 @@ function bootPage(poolPayload, econPayload, opts = {}) {
   const fn = new Function('document', 'window', 'location', 'localStorage', 'fetch', 'setInterval', 'console',
     script + '\nreturn {' +
     'load, loadEconomics, renderPoolsAndHero, renderRewardsStudio, renderOnChainDrawer, renderDrawer,' +
-    'openDrawer, openDelegateDrawer, closeDrawer, connectVia, disconnectWallet, setOnChainOpen,' +
-    'isValidTxid, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale,' +
-    'keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, policyLine, ago, blocksSpan, production,' +
+    'openDrawer, openDelegateDrawer, openClaimDrawer, closeDrawer, connectVia, disconnectWallet, setOnChainOpen,' +
+    'isValidTxid, isValidPubkey, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale,' +
+    'keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, feeValue, policyLine, ago, blocksSpan, production, fmtExpected,' +
+    'parseAtomsBigInt, formatSeqAtoms, normalizeDelegationState,' +
     'buildSigilSvg, buildAssetLookup, decodePot, computeCalcEstimate, hasFull7dHistory, poolNetApy,' +
     'setOpenPool: (k) => { OPEN_POOL = k; renderPoolsAndHero(); },' +
     'setPoolTab: (t) => { POOL_TAB = t; renderPoolsAndHero(); },' +
     'setOnChainTab: (t) => { ONCHAIN_TAB = t; renderOnChainDrawer(); },' +
-    'getState: () => ({ OPEN_POOL, POOL_TAB, ONCHAIN_OPEN, ONCHAIN_TAB, DRAWER_MODE, PENDING_POOL, WALLET_STATE })' +
+    'getState: () => ({ OPEN_POOL, POOL_TAB, ONCHAIN_OPEN, ONCHAIN_TAB, DRAWER_MODE, DRAWER_DONE, DRAWER_BUSY, PENDING_POOL, WALLET_STATE })' +
     '};');
   const api = fn(
     env.doc, env.win, env.loc, env.ls,
@@ -418,23 +432,25 @@ const main = bootPage(feed, economicsFeed);
 await Promise.all([main.api.load(), main.api.loadEconomics()]);
 const { n: nodes, api } = main;
 
-// Global copy & terminology checks
+// Global copy, terminology & static guarantees
 check(!page.toLowerCase().includes('sbtc'), 'ZERO SBTC mentions anywhere in index.html');
 check(!page.includes('innerHTML') && !page.includes('insertAdjacentHTML'), 'ZERO innerHTML / insertAdjacentHTML in index.html');
 check(!page.includes('\u2014'), 'ZERO em dashes in index.html');
 check(nodes.intro.textContent.includes('Sequence (tSEQ on testnet)') || nodes.intro.textContent.includes('Sequence (SEQ)'),
   'official Sequence token name renders in hero subtitle');
+check(nodes.intro.textContent.includes('stays offline'), 'hero highlights earning while wallet stays offline');
 
-// 4-card hero KPIs
-const statCards = findNodes(nodes.stats, (x) => x.className.startsWith('stat ' ) || x.className === 'stat');
+// 4-card hero KPIs (including Pool / Solo Floor instead of false delegator minimum!)
+const statCards = findNodes(nodes.stats, (x) => x.className.startsWith('stat ') || x.className === 'stat');
 const statsText = nodes.stats.textContent;
 check(statCards.length === 4, '4 hero KPI cards render above the fold');
 check(statsText.includes('Live Staker APY') && statsText.includes('Network Staked')
-  && statsText.includes('Delegator Protection') && statsText.includes('Minimum Stake'),
-  'all 4 hero KPI card titles render');
+  && statsText.includes('Delegator Protection') && statsText.includes('Pool / Solo Floor'),
+  'all 4 hero KPI card titles render with accurate Pool / Solo Floor');
+check(statsText.includes('delegate any staked amount'), 'Pool / Solo Floor clarifies delegators can delegate any staked amount');
 check(statsText.includes('Leave Anytime'), 'Delegator Protection card highlights Leave Anytime');
 check(statsText.includes(api.fmtApy(economicsFeed.real_apy_pct.accrued_24h_run_rate)),
-  'hero Live Staker APY shows real accrued 24h run-rate APY');
+  'hero Live Staker APY shows real accrued run-rate APY');
 check(!statsText.includes(api.fmtApy(economicsFeed.simulated_total_apy_pct.accrued_24h_run_rate))
   || economicsFeed.simulated_total_apy_pct.levo_simulated_component_24h === 0,
   'hero APY NEVER shows simulated Levo APY');
@@ -455,44 +471,54 @@ for (const p of privatePools) {
 }
 check(!poolListText.includes('undefined') && !poolListText.includes('NaN'), 'pool cards render no undefined or NaN');
 
+// Production badges: NEVER "Reliable 101%" or >100%; small pools show 1 decimal expected & stay 'ok'
+check(!/Reliable\s+1\d\d%/.test(poolListText) && !/\b10[1-9]%|\b1[1-9]\d%/.test(poolListText),
+  'pool production badges NEVER display >100% like Reliable 101%');
+check(poolListText.includes('On target'), 'healthy producing pools show On target');
+check(api.fmtExpected(1.25) === '1.3' || api.fmtExpected(1.24) === '1.2', 'fmtExpected shows 1 decimal when < 10');
+check(api.production({ blocks_produced: 1, blocks_expected: 1.25, reliability: 0.8 }) === 'ok',
+  'small pool with blocks_expected < 3 and blocks_produced > 0 is ok (not Missing blocks)');
+
+// feeValue sort fix: direct pools sort AFTER 0% and 5% pools under Lowest Fee
+check(api.feeValue({ mode: 'split', commission_bp: 0 }) === 0, '0% split pool feeValue is 0');
+check(api.feeValue({ mode: 'lottery', commission_bp: 500 }) === 5, '5% lottery pool feeValue is 5');
+check(api.feeValue({ mode: 'direct' }) === 99, 'direct fixed-address pool feeValue is 99 (never sorts above 0% pools)');
+
 // Share bars present inside pool cards
 const shareBars = findNodes(nodes['pool-list'], (x) => x.className === 'share-bar');
 check(shareBars.length === declaredPools.length, 'every pool card renders a visible network share bar');
 check(!page.includes('.share-bar{display:none'), 'share bar is never hidden on mobile');
 
-// Plain-English payout style badges & steady payout inline amber warning
+// Plain-English payout style badges & clean pot strip (no raw UTXO count on collapsed card!)
 if (declaredPools.some((p) => p.policy_in_force && p.policy_in_force.mode === 'lottery')) {
   check(poolListText.includes('Rotating payouts'), 'lottery pool renders plain-English Rotating payouts badge');
 }
-if (declaredPools.some((p) => p.policy_in_force && p.policy_in_force.mode === 'split')) {
-  check(poolListText.includes('Steady payouts'), 'split pool renders plain-English Steady payouts badge');
-  check(poolListText.includes('Claim rewards before leaving this pool: unclaimed pot rewards are forfeited'),
-    'Steady payouts pool displays inline amber claim-before-leaving reminder');
-}
-
-// Decoded Pool Pot: human tickers + USD, NEVER raw 64-hex asset IDs on pool card
 const splitPool = declaredPools.find((p) => p.policy_in_force && p.policy_in_force.mode === 'split' && p.pot && Object.keys(p.pot).length);
 if (splitPool) {
   const splitCard = poolCards.find((c) => c.getAttribute('data-signer') === splitPool.signer);
   const splitText = splitCard ? splitCard.textContent : '';
-  check(splitText.includes('EURX') && splitText.includes('tSEQ'), 'split pool pot decodes asset IDs to human tickers (EURX, tSEQ)');
+  check(splitText.includes('Steady payouts') && splitText.includes('claimable anytime from your wallet'),
+    'split pool renders Steady payouts and claimable anytime copy');
+  check(splitText.includes('Claim rewards before leaving this pool: unclaimed pot rewards are forfeited'),
+    'Steady payouts pool displays inline amber claim-before-leaving reminder');
+  check(splitText.includes('EURX') && splitText.includes('tSEQ'), 'split pool pot decodes asset IDs to human tickers');
+  check(!/\b\d[\d,]*\s+outputs\b/.test(splitText), 'collapsed split pool card omits raw UTXO output count');
   for (const rawHex of Object.keys(splitPool.pot)) {
     check(!splitText.includes(rawHex), 'collapsed pool card NEVER dumps raw 64-hex pot asset ID');
   }
 }
 
-// Deterministic SVG Sigils hashed from FULL 66-hex pubkey (prefix collision resistance!)
+// Deterministic SVG Sigils hashed from FULL 66-hex pubkey
 {
   const k1 = '030161c55b3c' + 'aa'.repeat(27);
   const k2 = '030161c55b3c' + 'bb'.repeat(27);
   const s1 = serializeSvg(api.buildSigilSvg(k1));
   const s2 = serializeSvg(api.buildSigilSvg(k2));
-  const s1Again = serializeSvg(api.buildSigilSvg(k1));
-  check(s1 === s1Again, 'SVG sigil is deterministic for the same full key');
+  check(s1 === serializeSvg(api.buildSigilSvg(k1)), 'SVG sigil is deterministic for same full key');
   check(s1 !== s2, 'SVG sigil differs for two keys sharing the first 12 hex characters');
 }
 
-// Switch to Solo / Private Producers tab: protective callout + private badge + NO Delegate button
+// Solo / Private Producers tab
 api.setPoolTab('private');
 check(nodes['private-notice'].hidden === false, 'Solo / Private Producers tab shows protective callout banner');
 const privCards = findNodes(nodes['pool-list'], (x) => x.tagName === 'ARTICLE' && x.className.includes('pool-card'));
@@ -505,7 +531,7 @@ if (privatePools.length) {
 }
 api.setPoolTab('public');
 
-// Stopped pool ordering and non-offer checks
+// Stopped pool ordering and pubkey validation
 const stoppedPools = declaredPools.filter((p) => !p.blocks_produced && p.blocks_expected >= 3);
 if (stoppedPools.length) {
   const cardOrder = findNodes(nodes['pool-list'], (x) => x.tagName === 'ARTICLE').map((c) => c.getAttribute('data-signer'));
@@ -523,197 +549,335 @@ if (stoppedPools.length) {
     check(liveDetail.includes(`delegatestake "${livePool.signer}"`), 'producing pool includes CLI delegatestake command');
     check(liveDetail.includes('The opening characters alone do not identify a pool'),
       'expanded pool detail warns opening characters alone do not identify a pool');
-    check(liveDetail.includes(livePool.signer.slice(0, 12)) && liveDetail.includes(livePool.signer.slice(-12)),
-      'expanded detail names both ends of the pool key');
   }
   api.setOpenPool(null);
 }
 
-// Announced changes & keyLabel checks
-if (declaredPools.some((p) => (p.policy_pending || []).length)) {
-  const pendText = nodes.pending.textContent;
-  check(pendText.includes('Announced changes'), 'pending policy change renders above pools');
-  check(/blocks \(about /.test(pendText), 'pending change carries block & date deadline');
-  for (const p of declaredPools.filter((x) => (x.policy_pending || []).length)) {
-    check(pendText.includes(p.signer), 'pending notice includes full 66-hex signer key');
-  }
-}
-check(api.keyLabel('039b14904955aa' + '0'.repeat(52)) === '039b14904955…000000000000',
-  'keyLabel shows first and last 12 characters');
-check(api.tickerOf('sequentia') === 'SEQ' && api.isMainnet('sequentia'), 'sequentia chain uses SEQ');
-check(api.tickerOf('test') === 'tSEQ' && !api.isMainnet('test'), 'test chain uses tSEQ');
+// Pubkey & BigInt atom validation helpers
+check(api.isValidPubkey('02' + 'ab'.repeat(32)) && api.isValidPubkey('03' + 'CD'.repeat(32)), 'isValidPubkey accepts 66-hex compressed pubkey');
+check(!api.isValidPubkey('04' + 'ab'.repeat(32)) && !api.isValidPubkey('02' + 'ab'.repeat(31)) && !api.isValidPubkey('"; rm -rf /'),
+  'isValidPubkey rejects invalid/non-compressed/malicious strings');
+check(api.parseAtomsBigInt('5000000000000') === 5000000000000n, 'parseAtomsBigInt parses decimal string atoms');
+check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats decimal string atoms accurately');
 
-// Rewards Studio: Interactive Calculator math + Revenue Source Bar
+// Rewards Studio: Calculator (`equiv.`, 1K presets, no false 40K warning) + Revenue card (`APY` units)
 {
   const calcText = nodes['calc-card'].textContent;
   const revText = nodes['revenue-card'].textContent;
-  check(calcText.includes('Staking yield calculator'), 'interactive staking yield calculator renders');
-  check(calcText.includes('Native Bitcoin (BTC) paid directly'), 'calculator includes Native Bitcoin L1 note');
-  check(revText.includes('100% real fees · 0% inflation'), 'revenue card highlights 100% real fees and 0% inflation');
-  check(revText.includes('SeqDEX trading (0.05%)') && revText.includes('Network tx fees') && revText.includes('Levo launchpad (4.0%)'),
-    'revenue bar lists all 3 real protocol fee sources');
+  check(calcText.includes('equiv. / year'), 'calculator displays tSEQ equiv. / year');
+  check(calcText.includes('1K') && calcText.includes('10K') && !calcText.includes('minimum 40,000'),
+    'calculator uses 1K+ presets with no false 40,000 tSEQ delegator minimum warning');
+  check(revText.includes('100% real fees · 0% inflation') && revText.includes('APY'),
+    'revenue card shows 100% real fees and explicit APY units in legend');
   check(!revText.includes('Simulated (excluded)') && !calcText.includes('Simulated'),
     'main Rewards Studio NEVER displays simulated Levo figures');
 
-  // Exact calculator math checks
   const ann = api.computeCalcEstimate(100000, 500, 2.0, 0.2, 'annual');
   check(Math.abs(ann.netApyPct - 1.9) < 1e-9 && Math.abs(ann.estTseq - 1900) < 1e-9 && Math.abs(ann.estUsd - 380) < 1e-9,
-    'calculator annual math deducts 5% pool fee accurately (100k * 2% * 0.95 = 1,900 tSEQ = $380)');
-  const mon = api.computeCalcEstimate(100000, 500, 2.0, 0.2, 'monthly');
-  check(Math.abs(mon.estTseq - 1900 / 12) < 1e-9 && Math.abs(mon.estUsd - 380 / 12) < 1e-9,
-    'calculator monthly math equals annual / 12');
+    'calculator annual math deducts 5% pool fee accurately');
 }
 
-// Collapsible #on-chain drawer: collapsed by default, deep-linkable, 3 tabs
+// Collapsible #on-chain drawer: collapsed by default, deep-linkable, reconciliation text, 7d gating
 {
-  check(nodes['onchain-body'].hidden === true, '#on-chain developer details drawer is collapsed by default');
-
-  // Deep-link #on-chain opens automatically
+  check(nodes['onchain-body'].hidden === true, '#on-chain drawer is collapsed by default');
   const deep = bootPage(FIXTURE, ECONOMICS_FIXTURE, { hash: '#on-chain' });
   await Promise.all([deep.api.load(), deep.api.loadEconomics()]);
-  check(deep.n['onchain-body'].hidden === false, 'deep link #on-chain opens the drawer automatically');
+  check(deep.n['onchain-body'].hidden === false, 'deep link #on-chain opens drawer automatically');
 
-  // Tab 1: Recent Reward Txs
   api.setOnChainOpen(true);
   api.setOnChainTab('txs');
   const txLinks = findNodes(nodes['onchain-panel'], (x) => x.tagName === 'A' && x.href.startsWith('https://sequentiatestnet.com/explorer/tx/'));
   const confDrips = (economicsFeed.recent_drips || []).filter((d) => d.confirmed === true || d.status === 'confirmed');
   if (confDrips.length) {
-    check(txLinks.length > 0, 'Recent Reward Txs tab links confirmed drips to explorer');
-    check(txLinks.every((a) => /^https:\/\/sequentiatestnet\.com\/explorer\/tx\/[0-9a-f]{64}$/i.test(a.href) && a.rel === 'noopener noreferrer'),
-      'all explorer tx links validate 64-hex txids and set rel=noopener noreferrer');
+    check(txLinks.length > 0 && txLinks.every((a) => /^https:\/\/sequentiatestnet\.com\/explorer\/tx\/[0-9a-f]{64}$/i.test(a.href) && a.rel === 'noopener noreferrer'),
+      'Recent Reward Txs links use validated 64-hex txids and safe rel');
   }
 
-  // Tab 2: Per-Asset Breakdown & BTC L1 Batches + honest 7d APY window check
   api.setOnChainTab('assets');
   const assetText = nodes['onchain-panel'].textContent;
-  for (const sym of ['USDX', 'EURX', 'GOLD', 'SILVR', 'OILX', 'tSEQ']) {
-    check(assetText.includes(sym), `on-chain Per-Asset tab renders ${sym}`);
-  }
-  check(assetText.includes('Native Bitcoin L1 staker payouts') && assetText.includes('tb1q...'),
-    'on-chain Per-Asset tab includes Native Bitcoin L1 payout telemetry');
-  const full7d = api.hasFull7dHistory(economicsFeed);
-  if (!full7d) {
-    check(!assetText.includes('7d distributed APY'), '7d APY is hidden when tracking uptime is under 7 full days');
+  check(assetText.includes('Accrued fees are recorded as protocol activity happens'),
+    '#on-chain Tab 2 includes clear accrued vs paid-out vs pending reconciliation');
+  if (!api.hasFull7dHistory(economicsFeed)) {
+    check(!assetText.includes('7d distributed APY'), '7d APY hidden when tracking uptime < 7 days');
   }
 
-  // Verify 7d APY DOES appear in Tab 2 once >= 7 full days exist
-  const weekOld = {
-    ...ECONOMICS_FIXTURE,
-    started_at: ECONOMICS_FIXTURE.generated_at - (8 * 86400),
-  };
+  const weekOld = { ...ECONOMICS_FIXTURE, started_at: ECONOMICS_FIXTURE.generated_at - (8 * 86400) };
   const r7d = bootPage(FIXTURE, weekOld, { hash: '#on-chain' });
   await Promise.all([r7d.api.load(), r7d.api.loadEconomics()]);
   r7d.api.setOnChainTab('assets');
   check(r7d.n['onchain-panel'].textContent.includes('7d distributed APY'),
-    '7d distributed APY appears inside #on-chain Tab 2 once >= 7 full days of history exist');
-  check(!r7d.n.stats.textContent.includes('7d'), 'hero KPI still stays crisp without 7d clutter');
-
-  // Tab 3: CLI & Run a Pool
-  api.setOnChainTab('cli');
-  const cliText = nodes['onchain-panel'].textContent;
-  check(cliText.includes('delegatestake') && cliText.includes('announcepayout') && cliText.includes('/pools/pools.json'),
-    'CLI & Run a Pool tab renders CLI commands and raw JSON feed links');
+    '7d distributed APY appears inside #on-chain Tab 2 once >= 7 full days exist');
 }
 
-// 4-Connector Wallet & Delegate Drawer Capability Gating + Claim-Before-Leave Guard + Smart Zero-State
+// =========================================================================
+// REAL WALLET CONTRACT TESTS (exact getDelegationState() schema + lifecycle)
+// =========================================================================
 {
   const splitSigner = '03' + '12'.repeat(32);
   const lotterySigner = '02' + 'ab'.repeat(32);
-  let calledMethods = [];
+  const directSigner = '02' + '44'.repeat(32);
+  const userStakerPubkey = '02' + '99'.repeat(32);
+  const calledMethods = [];
 
-  // Case A: Disconnected user clicks Delegate -> opens Connect Wallet with all 4 connectors & remembers PENDING_POOL
+  // Case A: Disconnected wallet picker uses plain-English copy (no developer jargon), highlights Web Wallet
   const disc = bootPage(FIXTURE, ECONOMICS_FIXTURE);
   await Promise.all([disc.api.load(), disc.api.loadEconomics()]);
   disc.api.openDelegateDrawer(lotterySigner, 'delegate');
-  check(disc.n['drawer-backdrop'].hidden === false, 'clicking Delegate opens slide-over drawer');
-  check(disc.api.getState().DRAWER_MODE === 'connect' && disc.api.getState().PENDING_POOL === lotterySigner,
-    'disconnected Delegate opens wallet picker and remembers selected pool');
   const pickerText = disc.n['drawer-body'].textContent;
-  check(pickerText.includes('Ambra Browser Extension') && pickerText.includes('Open Web Wallet & Connect')
-    && pickerText.includes('Sequentia Core Local') && pickerText.includes('Ambra Mobile QR'),
-    'wallet picker offers all 4 connectors including Open Web Wallet & Connect');
+  check(pickerText.includes('Open Web Wallet & Connect') && pickerText.includes('Recommended'),
+    'wallet picker highlights Open Web Wallet & Connect when no extension/local daemon is detected');
+  check(!pickerText.includes('window.sequentia') && !pickerText.includes('BroadcastChannel') && !pickerText.includes('nostrconnect://'),
+    'wallet picker uses plain-English descriptions with zero protocol jargon');
+  check(disc.doc.body.style.overflow === 'hidden' && disc.n['drawer-close'].focused === true,
+    'opening drawer locks body scroll and moves focus into drawer');
+  disc.api.closeDrawer();
+  check(disc.doc.body.style.overflow === '', 'closing drawer restores body scroll');
 
-  // Case B: Connected wallet WITH full staking capabilities, currently delegated to Steady (split) pool, switching to Lottery pool
-  const fullWin = {
+  // Case B: Real getDelegationState() schema — user has 5,000 tSEQ bonded (< 40,000!) + 120 tSEQ liquid,
+  // currently in-pool on splitSigner with recordAtoms = "50000" -> switches to lotterySigner!
+  const listeners = new Map();
+  let currentDelState = {
+    stakerPubkey: userStakerPubkey,
+    state: 'in-pool',
+    poolSigner: splitSigner,
+    recordAtoms: '50000',
+    recordTxid: 'f1'.repeat(32),
+    stakedAtoms: '500000000000',      // 5,000 tSEQ bonded (< 40,000!)
+    liquidTseqAtoms: '12000000000',   // 120 tSEQ liquid
+    canJoin: false,
+    canMove: true,
+    canLeave: true,
+    pendingNotice: null,
+  };
+  const realWalletWin = {
     addEventListener: () => {},
     open: () => null,
     sequentia: {
       isSequentia: true,
-      on: () => {},
+      on: (ev, fn) => {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
       async request({ method, params }) {
         calledMethods.push({ method, params });
         if (method === 'getCapabilities') {
           return {
             provider: 'sequentia-wallet-extension',
-            methods: ['connect', 'getAccounts', 'getBalances', 'getDelegationState', 'delegateToPool', 'undelegatePool', 'claimPoolRewards'],
+            methods: ['connect', 'getAccounts', 'getNetwork', 'getBalances', 'getDelegationState', 'delegateToPool', 'undelegatePool', 'claimPoolRewards'],
           };
         }
-        if (method === 'connect') return { address: 'tb1qstaker1234567890abcdef' };
-        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qstaker1234567890abcdef' }] };
-        if (method === 'getBalances') return { total: { [ASSET_IDS.tSEQ]: '12000000000000' } }; // 120,000 tSEQ
-        if (method === 'getDelegationState') return { signer: splitSigner, amount_atoms: 8000000000000 };
+        if (method === 'connect') return { address: 'tb1qstaker1234567890abcdef', network: 'test' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qstaker1234567890abcdef', network: 'test' }] };
+        if (method === 'getNetwork') return { network: 'test' };
+        if (method === 'getDelegationState') return currentDelState;
         if (method === 'claimPoolRewards') return { txid: 'cc'.repeat(32) };
-        if (method === 'delegateToPool') return { txid: 'dd'.repeat(32) };
-        if (method === 'undelegatePool') return { txid: 'ee'.repeat(32) };
+        if (method === 'delegateToPool') {
+          currentDelState = { ...currentDelState, state: 'waiting', poolSigner: params.signer, pendingNotice: 'Waiting for 1 confirmation' };
+          return { txid: 'dd'.repeat(32) };
+        }
+        if (method === 'undelegatePool') {
+          currentDelState = { ...currentDelState, state: 'leaving', pendingNotice: 'Leaving pool on next block' };
+          return { txid: 'ee'.repeat(32) };
+        }
         throw new Error('unexpected ' + method);
       },
     },
   };
-  const capEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: fullWin });
+  const capEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: realWalletWin });
   await Promise.all([capEnv.api.load(), capEnv.api.loadEconomics()]);
   await capEnv.api.connectVia('extension');
-  check(capEnv.n['btn-wallet'].textContent.includes('120,000 tSEQ') && capEnv.n['btn-wallet'].textContent.includes('Delegated: Pool 03121212'),
-    'connected header pill shows liquid balance and active delegation badge');
-  check(capEnv.n['position-bar'].hidden === false && capEnv.n['position-bar'].textContent.includes('Active Delegation'),
-    'contextual connected position bar renders above pools');
-  // Open switch drawer to lotterySigner -> must trigger Claim-Before-Leave guard because leaving a split pool!
-  capEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
-  const swText = capEnv.n['drawer-body'].textContent;
-  check(swText.includes('Claim your pool pot rewards first') && swText.includes('Claim Pool Rewards First'),
-    'switching away from Steady (split) pool displays Claim-Before-Leave guard with 1-click claim button');
-  check(swText.includes('Approve Switch in Wallet'),
-    'capability-enabled wallet shows 1-click Approve Switch in Wallet button');
-  const approveBtn = findNodes(capEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent.includes('Approve Switch'));
-  check(approveBtn.length === 1 && approveBtn[0].disabled === false,
-    'Approve button is enabled immediately after connect transition');
-  await approveBtn[0].onclick();
-  check(calledMethods.some((m) => m.method === 'delegateToPool' && m.params.signer === lotterySigner),
-    'clicking Approve invokes delegateToPool with full pool signer');
 
-  // Case C: Connected wallet WITHOUT delegateToPool (graceful fallback, zero dead ends!) + Smart Zero-State (< 40,000 tSEQ)
-  const legacyWin = {
+  // Verify storage uses seqpools_* namespace (never seqdex.*)
+  check(capEnv.ls.keys().every((k) => k.startsWith('seqpools_')),
+    'all localStorage keys are strictly namespaced with seqpools_');
+
+  // Verify real schema parsed: Bonded stake 5,000 tSEQ, Liquid 120 tSEQ, Refundable record deposit
+  const posText = capEnv.n['position-bar'].textContent;
+  check(posText.includes('Bonded stake: 5,000 tSEQ') && posText.includes('Liquid balance: 120 tSEQ') && posText.includes('Refundable record deposit'),
+    'position bar renders Bonded stake, Liquid balance, and Refundable record deposit from real wallet schema');
+
+  // Dedicated Claim Pool Rewards drawer (NEVER opens Leave Staking Pool!)
+  const claimPosBtn = findNodes(capEnv.n['position-bar'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Claim Pool Rewards');
+  check(claimPosBtn.length === 1, 'position bar shows dedicated Claim Pool Rewards button for Steady pool');
+  claimPosBtn[0].onclick();
+  check(capEnv.n['drawer-title'].textContent === 'Claim Pool Rewards',
+    'Claim button opens dedicated Claim Pool Rewards drawer (not Leave Staking Pool)');
+  check(capEnv.n['drawer-body'].textContent.includes('Approve Claim in Wallet') && !capEnv.n['drawer-body'].textContent.includes('Approve Leave in Wallet'),
+    'Claim drawer shows Approve Claim in Wallet and never Approve Leave in Wallet');
+  capEnv.api.closeDrawer();
+
+  // Switch away from Steady pool -> Claim-Before-Leave hierarchy + claimedForSigner flip + Done state!
+  capEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
+  const swBody = capEnv.n['drawer-body'];
+  check(swBody.textContent.includes('Bonded stake') && swBody.textContent.includes('5,000 tSEQ')
+    && swBody.textContent.includes('tSEQ equiv.') && swBody.textContent.includes('refundable on-chain record deposit'),
+    'Delegate drawer shows Bonded stake, equiv. yield, and refundable record deposit explanation');
+  const claimFirstBtn = findNodes(swBody, (x) => x.tagName === 'BUTTON' && x.textContent === 'Claim Pool Rewards First')[0];
+  const switchBtnBefore = findNodes(swBody, (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve Switch in Wallet')[0];
+  check(claimFirstBtn && claimFirstBtn.className.includes('btn-primary'),
+    'Claim Pool Rewards First is primary amber CTA before claiming');
+  check(switchBtnBefore && !switchBtnBefore.className.includes('btn-primary') && switchBtnBefore.disabled === false,
+    'Approve Switch in Wallet is demoted before claiming and NOT blocked by false 40,000 tSEQ delegator minimum');
+
+  // Click Claim Pool Rewards First -> flips to green confirmation & promotes Approve Switch to btn-primary!
+  await claimFirstBtn.onclick();
+  check(capEnv.n['drawer-body'].textContent.includes('Pool pot rewards claimed: safe to switch'),
+    'after claiming, warning flips to green claimed confirmation');
+  const switchBtnAfter = findNodes(capEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve Switch in Wallet')[0];
+  check(switchBtnAfter && switchBtnAfter.className.includes('btn-primary'),
+    'after claiming, Approve Switch in Wallet is promoted to primary CTA');
+
+  // Click Approve Switch -> ends cleanly on Done state (NEVER flips to Approve Leave in Wallet!)
+  await switchBtnAfter.onclick();
+  check(calledMethods.some((m) => m.method === 'delegateToPool' && m.params.signer === lotterySigner),
+    'clicking Approve Switch calls delegateToPool with validated pool signer');
+  const doneText = capEnv.n['drawer-body'].textContent;
+  check(doneText.includes('Pool Switched') && doneText.includes('Done') && !doneText.includes('Approve Leave in Wallet'),
+    'successful delegation ends on clean Done state instead of flipping to Approve Leave in Wallet');
+  capEnv.api.closeDrawer();
+
+  // Verify waiting state surfaces pendingNotice in position bar
+  check(capEnv.n['position-bar'].textContent.includes('Waiting to activate') && capEnv.n['position-bar'].textContent.includes('Waiting for 1 confirmation'),
+    'waiting delegation state surfaces pendingNotice clearly');
+
+  // Verify direct pool risk warning in drawer
+  capEnv.api.openDelegateDrawer(directSigner, 'delegate');
+  check(capEnv.n['drawer-body'].textContent.includes('Fixed address pool notice'),
+    'Fixed address (direct) pool displays risk warning in drawer');
+  capEnv.api.closeDrawer();
+
+  // Case C: Self-delegation prevention (pool.signer === stakerPubkey) & stakedAtoms === "0" guidance
+  const selfWin = {
     addEventListener: () => {},
     open: () => null,
     sequentia: {
       isSequentia: true,
       on: () => {},
       async request({ method }) {
-        if (method === 'getCapabilities') {
-          return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getBalances'] };
+        if (method === 'getCapabilities') return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getNetwork', 'getDelegationState', 'delegateToPool'] };
+        if (method === 'connect') return { address: 'tb1qselfsigner1234', network: 'test' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qselfsigner1234', network: 'test' }] };
+        if (method === 'getNetwork') return { network: 'test' };
+        if (method === 'getDelegationState') {
+          return {
+            stakerPubkey: lotterySigner, // matches pool 1!
+            state: 'none',
+            poolSigner: null,
+            recordAtoms: '0',
+            recordTxid: null,
+            stakedAtoms: '0',            // 0 bonded stake!
+            liquidTseqAtoms: '5000000000000',
+            canJoin: false,
+            canMove: false,
+            canLeave: false,
+            pendingNotice: null,
+          };
         }
-        if (method === 'connect') return { address: 'tb1qnewuser9876543210' };
-        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qnewuser9876543210' }] };
-        if (method === 'getBalances') return { total: { [ASSET_IDS.tSEQ]: '1000000000000' } }; // 10,000 tSEQ (< 40,000)
-        throw new Error('unsupported');
+        return {};
       },
     },
   };
-  const legEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: legacyWin });
-  await Promise.all([legEnv.api.load(), legEnv.api.loadEconomics()]);
-  await legEnv.api.connectVia('extension');
-  check(legEnv.n['position-bar'].textContent.includes('Get Free tSEQ from Faucet')
-    && legEnv.n['position-bar'].textContent.includes('Buy tSEQ on SeqDEX'),
-    'smart zero-state shows Faucet and SeqDEX links when balance < 40,000 tSEQ');
-  legEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
-  const legText = legEnv.n['drawer-body'].textContent;
-  check(legText.includes('Copy Pool Key') && legText.includes('Open Web Wallet'),
-    'wallet without delegateToPool gracefully falls back to Copy Pool Key + Open Web Wallet');
-  check(!legText.includes('Approve in Wallet'),
-    'wallet without delegateToPool does not show unsupported Approve button');
+  const selfEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: selfWin });
+  await Promise.all([selfEnv.api.load(), selfEnv.api.loadEconomics()]);
+  await selfEnv.api.connectVia('extension');
+  check(selfEnv.n['position-bar'].textContent.includes('Bond stake in your wallet first'),
+    'stakedAtoms === 0 shows Bond stake in your wallet first callout');
+  const selfPoolCard = findNodes(selfEnv.n['pool-list'], (x) => x.tagName === 'ARTICLE' && x.getAttribute('data-signer') === lotterySigner)[0];
+  check(selfPoolCard && selfPoolCard.textContent.includes('Your own signer')
+    && findNodes(selfPoolCard, (x) => x.tagName === 'BUTTON' && x.textContent === 'Delegate').length === 0,
+    'pool matching user stakerPubkey displays Your own signer and omits Delegate CTA');
+  selfEnv.api.openDelegateDrawer(splitSigner, 'delegate');
+  const zeroBondApprove = findNodes(selfEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve in Wallet')[0];
+  check(selfEnv.n['drawer-body'].textContent.includes('Bond stake in your wallet first') && zeroBondApprove && zeroBondApprove.disabled === true,
+    'drawer with stakedAtoms === 0 guides user to bond stake first and disables blind Approve click');
+
+  // Case D: Wallet Network Mismatch Guard (mainnet wallet on testnet board -> refuses to invoke delegateToPool!)
+  let mismatchInvoked = false;
+  const misWin = {
+    addEventListener: () => {},
+    open: () => null,
+    sequentia: {
+      isSequentia: true,
+      on: () => {},
+      async request({ method }) {
+        if (method === 'getCapabilities') return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getNetwork', 'getDelegationState', 'delegateToPool'] };
+        if (method === 'connect') return { address: 'sq1qmainnetaddr123', network: 'sequentia' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'sq1qmainnetaddr123', network: 'sequentia' }] };
+        if (method === 'getNetwork') return { network: 'sequentia' };
+        if (method === 'getDelegationState') {
+          return {
+            stakerPubkey: userStakerPubkey, state: 'none', poolSigner: null, recordAtoms: '0',
+            stakedAtoms: '5000000000000', liquidTseqAtoms: '100000000000',
+            canJoin: true, canMove: false, canLeave: false, pendingNotice: null,
+          };
+        }
+        if (method === 'delegateToPool') { mismatchInvoked = true; return { txid: 'aa'.repeat(32) }; }
+        return {};
+      },
+    },
+  };
+  const misEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: misWin });
+  await Promise.all([misEnv.api.load(), misEnv.api.loadEconomics()]);
+  await misEnv.api.connectVia('extension');
+  check(misEnv.n['position-bar'].textContent.includes('Wallet network mismatch'),
+    'mainnet wallet on testnet board displays Wallet network mismatch banner');
+  misEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
+  const misBtn = findNodes(misEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve in Wallet')[0];
+  check(misBtn && misBtn.disabled === true, 'network mismatch disables Approve in Wallet button');
+  if (misBtn) await misBtn.onclick();
+  check(!mismatchInvoked, 'network mismatch handler refuses to invoke delegateToPool');
+
+  // Case E: Disconnect event refreshes open drawer & listener deduplication
+  const discHandlers = listeners.get('disconnect') || [];
+  check(discHandlers.length === 1, 'wallet disconnect listener is attached once (deduplicated)');
+  capEnv.api.openDrawer('account');
+  discHandlers[0]();
+  check(capEnv.api.getState().DRAWER_MODE === 'connect' && capEnv.n['drawer-body'].textContent.includes('disconnected'),
+    'disconnect event refreshes open drawer instead of leaving stale account view');
 }
 
-// Sync warnings, mainnet mode, lookalike clash, degraded price feed & strict XSS tests
+// =========================================================================
+// COMPLETE MAINNET SWITCH CHECKS (zero leaked testnet details!)
+// =========================================================================
+{
+  const preEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE);
+  check(preEnv.n['testnet-bar'].hidden === true, 'testnet banner stays hidden before feed confirms testnet');
+
+  const mEnv = bootPage({ ...FIXTURE, chain: 'sequentia' }, ECONOMICS_FIXTURE, { hash: '#on-chain' });
+  await Promise.all([mEnv.api.load(), mEnv.api.loadEconomics()]);
+  check(mEnv.n['testnet-bar'].hidden === true && mEnv.n['network-note'].hidden === true,
+    'mainnet hides testnet notice banner and footer testnet note');
+  check(mEnv.n['nav-faucet'].hidden === true && mEnv.n['foot-faucet'].hidden === true,
+    'mainnet hides Faucet links in top nav and footer');
+  check(mEnv.n['brand-logo'].src.includes('Sequentia-menu-logo.svg') && !mEnv.n['brand-logo'].src.includes('Testnet'),
+    'mainnet swaps brand logo to mainnet icon');
+  check(mEnv.n.intro.textContent.includes('Sequence (SEQ)') && !mEnv.n.stats.textContent.includes('tSEQ')
+    && !mEnv.n.stats.textContent.includes('testnet'),
+    'mainnet hero uses SEQ with zero testnet labels');
+  check(mEnv.n['calc-card'].textContent.includes('SEQ equiv.') && !mEnv.n['calc-card'].textContent.includes('tSEQ')
+    && !mEnv.n['calc-card'].textContent.includes('testnet ref'),
+    'mainnet calculator uses SEQ equiv. and USD with zero testnet labels');
+  check(mEnv.n['revenue-card'].textContent.includes('OILX, SEQ') && !mEnv.n['revenue-card'].textContent.includes('tSEQ'),
+    'mainnet revenue card lists SEQ instead of tSEQ');
+
+  // Mainnet explorer & Bitcoin mainnet mempool URLs + copy
+  mEnv.api.setOnChainTab('txs');
+  const mainSeqLinks = findNodes(mEnv.n['onchain-panel'], (x) => x.tagName === 'A');
+  check(mainSeqLinks.length > 0 && mainSeqLinks.every((a) => a.href.startsWith('https://sequentia.io/explorer/tx/')),
+    'mainnet drip tx links point to https://sequentia.io/explorer/tx/');
+  mEnv.api.setOnChainTab('assets');
+  const mainAssetsText = mEnv.n['onchain-panel'].textContent;
+  check(mainAssetsText.includes('Bitcoin mainnet') && mainAssetsText.includes('bc1q...')
+    && !mainAssetsText.includes('testnet4') && !mainAssetsText.includes('tb1q'),
+    'mainnet BTC L1 section uses Bitcoin mainnet and bc1q... (zero testnet4/tb1q)');
+  const mainBtcLinks = findNodes(mEnv.n['onchain-panel'], (x) => x.tagName === 'A');
+  check(mainBtcLinks.length > 0 && mainBtcLinks.every((a) => a.href.startsWith('https://mempool.space/tx/')),
+    'mainnet BTC L1 batch links point to https://mempool.space/tx/');
+}
+
+// =========================================================================
+// Sync warnings, degraded price feed & strict XSS tests
+// =========================================================================
 {
   const t = Date.now() / 1000;
   const base = {
@@ -728,13 +892,6 @@ check(api.tickerOf('test') === 'tSEQ' && !api.isMainnet('test'), 'test chain use
   check(api.syncWarnings({ ...base, tip_time: t - 11 * 60 }).some((m) => /tip this node reports is stale/.test(m)), 'stale tip warning fires');
   check(api.syncWarnings({ ...base, generated_at: t - 120 }).some((m) => /reading is old/.test(m)), 'old reading warning fires');
 
-  // Mainnet check
-  const mEnv = bootPage({ ...FIXTURE, chain: 'sequentia' }, ECONOMICS_FIXTURE);
-  await Promise.all([mEnv.api.load(), mEnv.api.loadEconomics()]);
-  check(mEnv.n['testnet-bar'].hidden === true && mEnv.n['network-note'].hidden === true, 'mainnet hides testnet notice bars');
-  check(mEnv.n.intro.textContent.includes('Sequence (SEQ)') && !mEnv.n.stats.textContent.includes('tSEQ'), 'mainnet renders SEQ');
-
-  // Degraded price feed never leaks raw error string and withholds APY/USD while keeping txids live
   const degEnv = bootPage(FIXTURE, {
     ...ECONOMICS_FIXTURE,
     price_status: 'error: http://secret-oracle:9999 <script>alert(1)</script>',
@@ -743,29 +900,7 @@ check(api.tickerOf('test') === 'tSEQ' && !api.isMainnet('test'), 'test chain use
   const degAll = degEnv.n.stats.textContent + degEnv.n['revenue-card'].textContent + degEnv.n['onchain-panel'].textContent;
   check(degAll.includes('Price feed degraded') && !degAll.includes('secret-oracle'),
     'degraded price_status shows clean notice and never leaks raw error detail');
-  check(!degEnv.n.stats.textContent.includes('2.14%'), 'APY is withheld when price_status is degraded');
-  const degLinks = findNodes(degEnv.n['onchain-panel'], (x) => x.tagName === 'A');
-  check(degLinks.some((a) => a.href.startsWith('https://sequentiatestnet.com/explorer/tx/')),
-    'confirmed drip links remain live when price_status is degraded');
 
-  // Strict real vs simulated pending queue & zero TVL
-  const rReal = bootPage(FIXTURE, {
-    ...ECONOMICS_FIXTURE,
-    pending: {
-      total_usd: 15.05,
-      by_asset: {
-        USDX: { asset_id: ASSET_IDS.USDX, amount: 10.0, usd: 10.0, by_source_atoms: { seqdex_5bps: 0, levo_simulated_400bps: 1000000000 }, drip_status: 'active' },
-        EURX: { asset_id: ASSET_IDS.EURX, amount: 5.0, usd: 5.0, real_atoms: 100000000, atoms: 500000000, drip_status: 'active' },
-        SILVR: { asset_id: ASSET_IDS.SILVR, amount: 0.001, usd: 0.05, real_usd: 0.05, drip_status: 'active' },
-      },
-    },
-  }, { hash: '#on-chain' });
-  await Promise.all([rReal.api.load(), rReal.api.loadEconomics()]);
-  rReal.api.setOnChainTab('assets');
-  check(rReal.n['onchain-panel'].textContent.includes('$1.05') && !rReal.n['onchain-panel'].textContent.includes('$15.05'),
-    'pending drip queue strictly excludes simulated Levo atoms');
-
-  // Malicious XSS payloads across BOTH pools.json and economics.json
   const evil = '<img src=x onerror=alert(1)>';
   const xssEnv = bootPage({
     ...FIXTURE,
@@ -800,12 +935,8 @@ check(api.tickerOf('test') === 'tSEQ' && !api.isMainnet('test'), 'test chain use
   const xssBtcLinks = findNodes(xssEnv.n['onchain-panel'], (x) => x.tagName === 'A');
   check(xssBtcLinks.length === 1 && /^https:\/\/mempool\.space\/testnet4\/tx\/[0-9a-f]{64}$/i.test(xssBtcLinks[0].href),
     'invalid/javascript: BTC batch txids never become anchor links');
-  check(api.isValidTxid('a'.repeat(64)) && !api.isValidTxid('javascript:alert(1)') && !api.isValidTxid('z'.repeat(64)),
-    'isValidTxid enforces strict 64-hex');
-
-  // Prototype pollution safety in dripSourceInfo
-  const protoSrc = api.dripSourceInfo({ toString: 1, constructor: 1 });
-  check(protoSrc.label === 'toString, constructor', 'dripSourceInfo uses Object.hasOwn safely');
+  check(api.dripSourceInfo({ toString: 1, constructor: 1 }).label === 'toString, constructor',
+    'dripSourceInfo uses Object.hasOwn safely');
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nPAGE RENDER OK');

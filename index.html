@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sequentia: Staking pools</title>
-<link rel="icon" href="/explorer/img/icons/SequentiaTestnet-menu-logo.svg">
+<link rel="icon" id="site-favicon" href="/explorer/img/icons/SequentiaTestnet-menu-logo.svg">
 <style>
   :root{
     color-scheme:dark;
@@ -41,7 +41,7 @@
   .small{font-size:13px}
   [hidden]{display:none !important}
 
-  /* Top testnet notice bar */
+  /* Top testnet notice bar (hidden until feed confirms testnet) */
   .testnet-bar{
     background:#1b160a;
     border-bottom:1px solid #3c2f10;
@@ -136,8 +136,10 @@
     font-weight:500;
   }
   .wallet-pill.connected:hover{border-color:var(--ok);background:var(--panel-2)}
+  .wallet-pill.net-mismatch{border-color:var(--bad-line);background:var(--bad-bg)}
   .wp-dot{width:8px;height:8px;border-radius:50%;background:var(--amber);flex-shrink:0}
   .wallet-pill.connected .wp-dot{background:var(--ok)}
+  .wallet-pill.net-mismatch .wp-dot{background:var(--bad)}
   .wp-addr{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:var(--txt)}
   .wp-sep{color:var(--line-strong)}
   .wp-bal{font-size:12.5px;font-weight:600;color:var(--amber);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -151,13 +153,15 @@
     white-space:nowrap;
   }
   .wp-del.active{border-color:var(--ok-line);color:var(--ok);background:var(--ok-bg)}
+  .wp-del.warn{border-color:var(--amber-line);color:var(--amber);background:var(--amber-bg)}
+  .wp-del.bad{border-color:var(--bad-line);color:var(--bad);background:var(--bad-bg)}
 
   /* Page container */
   .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 72px}
 
   /* Hero */
   .hero{margin-bottom:24px}
-  .hero-lead{color:var(--dim);font-size:16px;margin:0 0 20px;max-width:70ch;line-height:1.55}
+  .hero-lead{color:var(--dim);font-size:16px;margin:0 0 20px;max-width:74ch;line-height:1.55}
 
   .stats{
     display:grid;
@@ -173,7 +177,7 @@
     min-width:0;
     display:flex;
     flex-direction:column;
-    justify-content:space-between;
+    justify-content:flex-start;
   }
   .stat.featured{
     border-color:var(--amber-line);
@@ -189,12 +193,13 @@
     align-items:center;
     justify-content:space-between;
     gap:6px;
+    min-height:18px;
   }
   .stat-v{
     font-size:26px;
     font-weight:700;
     line-height:1.2;
-    margin:6px 0 4px;
+    margin:6px 0 5px;
     font-variant-numeric:tabular-nums;
     color:var(--txt);
     white-space:nowrap;
@@ -273,14 +278,13 @@
     justify-content:space-between;
     gap:14px 18px;
   }
-  .pos-bar.needs-funds{border-color:var(--amber-line);border-left-color:var(--amber)}
-  .pos-main{min-width:0;flex:1 1 320px}
-  .pos-title{font-size:15px;font-weight:600;color:var(--txt);margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .pos-sub{font-size:13.5px;color:var(--dim);margin:0}
-  .pos-progress{margin-top:10px;max-width:420px}
-  .pos-progress-bar{height:7px;background:var(--inset);border:1px solid var(--line);border-radius:99px;overflow:hidden}
-  .pos-progress-bar i{display:block;height:100%;background:var(--amber);border-radius:99px}
-  .pos-progress-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:4px;font-variant-numeric:tabular-nums}
+  .pos-bar.needs-bond{border-color:var(--amber-line);border-left-color:var(--amber)}
+  .pos-bar.net-mismatch{border-color:var(--bad-line);border-left-color:var(--bad)}
+  .pos-main{min-width:0;flex:1 1 340px}
+  .pos-title{font-size:15px;font-weight:600;color:var(--txt);margin:0 0 5px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .pos-sub{font-size:13.5px;color:var(--dim);margin:0;line-height:1.45}
+  .pos-metrics{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .pos-metrics strong{color:var(--txt);font-weight:600}
   .pos-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 
   /* Badges */
@@ -715,8 +719,8 @@
     align-items:baseline;
     gap:6px 12px;
   }
-  .calc-out-seq{font-size:26px;font-weight:700;color:var(--amber);font-variant-numeric:tabular-nums}
-  .calc-out-usd{font-size:16px;font-weight:600;color:var(--txt);font-variant-numeric:tabular-nums}
+  .calc-out-seq{font-size:24px;font-weight:700;color:var(--amber);font-variant-numeric:tabular-nums}
+  .calc-out-usd{font-size:15.5px;font-weight:600;color:var(--txt);font-variant-numeric:tabular-nums}
   .calc-out-sub{font-size:12px;color:var(--dim);margin-top:4px}
 
   .calc-basket-title{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);margin:0 0 8px}
@@ -887,18 +891,18 @@
   .econ-tx-list{border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--inset);overflow:hidden}
   .econ-tx-row{
     display:grid;
-    grid-template-columns:minmax(56px,.55fr) minmax(110px,.95fr) minmax(135px,1.15fr) minmax(72px,.6fr) minmax(150px,1.2fr) minmax(145px,1.05fr);
-    gap:8px 14px;
+    grid-template-columns:minmax(56px,.55fr) minmax(110px,.95fr) minmax(135px,1.15fr) minmax(84px,.7fr) minmax(160px,1.25fr) minmax(145px,1.05fr);
+    gap:8px 20px;
     align-items:center;
-    padding:9px 13px;
+    padding:9px 14px;
     border-bottom:1px solid #1b212b;
     font-size:13px;
   }
   .econ-tx-row:last-child{border-bottom:0}
   .econ-tx-hdr{color:var(--faint);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:#0a0d12}
-  .econ-tx-btc{grid-template-columns:minmax(90px,.9fr) minmax(110px,1.1fr) minmax(84px,.75fr) minmax(105px,.95fr) minmax(140px,1.3fr)}
+  .econ-tx-btc{grid-template-columns:minmax(90px,.9fr) minmax(110px,1.1fr) minmax(84px,.75fr) minmax(110px,1fr) minmax(140px,1.3fr)}
   .econ-tx-cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .econ-tx-num{text-align:right;font-variant-numeric:tabular-nums}
+  .econ-tx-num{text-align:right;font-variant-numeric:tabular-nums;padding-right:10px}
   .econ-empty{color:var(--faint);font-size:13px;padding:12px 14px;background:var(--inset);border:1px solid var(--line);border-radius:var(--radius-sm)}
 
   .econ-assets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
@@ -915,6 +919,7 @@
   .econ-subpanel-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
   .econ-subpanel h3{margin:0;font-size:15px;color:var(--txt)}
   .econ-subhead{color:var(--dim);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 8px}
+  .econ-reconcile{font-size:12.5px;color:var(--dim);margin:0 0 12px;line-height:1.45}
   .econ-btc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px}
   .econ-btc-stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 13px;min-width:0}
   .econ-metric-k{color:var(--dim);font-size:11.5px;margin-bottom:3px}
@@ -1039,6 +1044,7 @@
     transition:border-color .14s,background .14s;
   }
   .conn-opt:hover{border-color:var(--amber-line);background:var(--panel-2)}
+  .conn-opt.recommended{border-color:var(--amber-line);background:linear-gradient(155deg,rgba(245,179,1,.08) 0%,var(--inset) 70%)}
   .conn-opt.active{border-color:var(--ok-line);background:var(--ok-bg)}
   .conn-opt-title{font-size:14.5px;font-weight:600;color:var(--txt);display:block}
   .conn-opt-desc{font-size:12.5px;color:var(--dim);display:block;margin-top:2px}
@@ -1053,9 +1059,27 @@
     border-radius:var(--radius-sm);
     padding:14px 15px;
   }
+  .claim-guard.claimed{background:var(--ok-bg);border-color:var(--ok-line)}
+  .claim-guard.danger{background:var(--bad-bg);border-color:var(--bad-line)}
   .claim-guard h3{margin:0 0 6px;font-size:14px;color:var(--amber)}
+  .claim-guard.claimed h3{color:var(--ok)}
+  .claim-guard.danger h3{color:var(--bad)}
   .claim-guard p{margin:0 0 10px;font-size:13px;color:#f5d990;line-height:1.45}
+  .claim-guard.claimed p{color:#c9f6dc}
+  .claim-guard.danger p{color:#fecaca}
   .claim-guard p:last-child{margin-bottom:0}
+
+  .drawer-done{
+    background:var(--ok-bg);
+    border:1px solid var(--ok-line);
+    border-radius:var(--radius-sm);
+    padding:18px 16px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .drawer-done h3{margin:0;font-size:16px;color:var(--ok)}
+  .drawer-done p{margin:0;font-size:13.5px;color:var(--txt);line-height:1.45}
 
   .drawer-msg{
     padding:11px 13px;
@@ -1065,6 +1089,9 @@
     border:1px solid var(--line);
     background:var(--inset);
     color:var(--dim);
+    display:flex;
+    flex-direction:column;
+    gap:8px;
   }
   .drawer-msg.err{border-color:var(--bad-line);background:var(--bad-bg);color:#fca5a5}
   .drawer-msg.ok{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ok)}
@@ -1116,7 +1143,7 @@
     .onchain-body{padding:14px}
     .econ-tx-hdr{display:none}
     .econ-tx-row,.econ-tx-btc{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:10px 12px}
-    .econ-tx-num{text-align:left}
+    .econ-tx-num{text-align:left;padding-right:0}
     .econ-tx-cell[data-l]::before{content:attr(data-l);display:block;color:var(--faint);font-size:10px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
     .modes-tbl thead{display:none}
     .modes-tbl tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -1128,7 +1155,7 @@
   }
 </style></head><body>
 
-<div class="testnet-bar" id="testnet-bar">
+<div class="testnet-bar" id="testnet-bar" hidden>
   <span>Public Testnet · Assets carry no monetary value · Need tSEQ?</span>
   <a href="/faucet">Get free tSEQ from Faucet ↗</a>
 </div>
@@ -1136,14 +1163,14 @@
 <header class="appbar">
   <div class="appbar-in">
     <a class="brand" href="/pools/">
-      <img src="/explorer/img/icons/SequentiaTestnet-menu-logo.svg" alt="Sequentia">
+      <img id="brand-logo" src="/explorer/img/icons/SequentiaTestnet-menu-logo.svg" alt="Sequentia">
       <h1>Staking <span class="t">pools</span></h1>
     </a>
     <nav class="topnav" aria-label="Sequentia ecosystem">
       <a href="/wallet/">Wallet</a>
       <a href="/dex/">SeqDEX</a>
       <a href="/explorer/">Explorer</a>
-      <a href="/faucet">Faucet</a>
+      <a href="/faucet" id="nav-faucet">Faucet</a>
     </nav>
     <div class="appbar-right">
       <button type="button" class="wallet-pill" id="btn-wallet">
@@ -1156,7 +1183,7 @@
 
 <main class="wrap">
   <section class="hero">
-    <p class="hero-lead" id="intro">Stake Sequence (tSEQ on testnet) with a pool and earn real protocol fees in multiple assets plus native Bitcoin. Your coins stay in your wallet and you can leave any pool at any time.</p>
+    <p class="hero-lead" id="intro">Stake Sequence (tSEQ on testnet) with a pool and earn real protocol fees in multiple assets plus native Bitcoin while your wallet stays offline (no 24/7 node needed). Your coins stay in your wallet and you can leave any pool at any time.</p>
     <div id="sync"></div>
     <div id="pending"></div>
     <div class="stats" id="stats"></div>
@@ -1179,7 +1206,7 @@
         <span class="step-num">3</span>
         <div class="step-txt">
           <strong>Delegate in 1 click</strong>
-          <span>Coins stay in your wallet at all times</span>
+          <span>Coins stay in your wallet; earn while offline</span>
         </div>
       </div>
     </div>
@@ -1246,7 +1273,7 @@
       <a href="/wallet/">Wallet</a>
       <a href="/dex/">SeqDEX</a>
       <a href="/explorer/">Explorer</a>
-      <a href="/faucet">Faucet</a>
+      <a href="/faucet" id="foot-faucet">Faucet</a>
       <a href="/download/core/">Sequentia Core</a>
     </div>
     <div>
@@ -1276,10 +1303,14 @@ const ECON_TIMEOUT_MS = 15000;
 const ECON_STALE_SEC = 600;
 const ECON_FAIL_STALE_AFTER = 2;
 const TXID_RE = /^[0-9a-f]{64}$/i;
-const SEQ_EXPLORER_TX = 'https://sequentiatestnet.com/explorer/tx/';
+const PUBKEY_RE = /^0[23][0-9a-f]{64}$/i;
+const SEQ_TESTNET_EXPLORER_TX = 'https://sequentiatestnet.com/explorer/tx/';
+const SEQ_MAINNET_EXPLORER_TX = 'https://sequentia.io/explorer/tx/';
 const BTC_TESTNET4_TX = 'https://mempool.space/testnet4/tx/';
+const BTC_MAINNET_TX = 'https://mempool.space/tx/';
 const FEE_ASSETS = ['USDX', 'EURX', 'GOLD', 'SILVR', 'OILX', 'tSEQ'];
 const FULL_7D_SEC = 7 * 86400;
+const FULL_24H_SEC = 86400;
 
 // Kept in step with pool-board-server.py.
 const HEADER_LAG_MAX = 2;
@@ -1300,11 +1331,15 @@ const PAIR_PROTOCOL = 'sequentia-provider-1';
 const READ_MS = 30000;
 const APPROVAL_MS = 10 * 60 * 1000;
 const SILENT_METHODS = new Set(['getCapabilities', 'getWalletMode', 'getAccounts', 'getBalances', 'getOrders', 'getNetwork', 'getDelegationState']);
-const CHOICE_KEY = 'seqpools.connector';
-const LOCAL_KEY = 'seqdex.local.url';
-const ONCHAIN_OPEN_KEY = 'seqpools.onchain.open';
+// Namespaced storage keys so pool-board state never mutates SeqDEX sessions or settings.
+const CHOICE_KEY = 'seqpools_connector';
+const LOCAL_KEY = 'seqpools_local_url';
+const LOCAL_SESSION_KEY = 'seqpools_local_session';
+const REMOTE_PAIR_KEY = 'seqpools_remote_pairing';
+const ONCHAIN_OPEN_KEY = 'seqpools_onchain_open';
 const DOWNLOADS_URL = '/download/';
 const LOCAL_HELP_URL = 'https://github.com/ConcatenaLabs/sequentia-connect#readme';
+const ACTIVE_DEL_STATES = new Set(['in-pool', 'waiting', 'leaving']);
 
 let DATA = null;
 let ECON = null;
@@ -1321,19 +1356,29 @@ let econAbort = null;
 let econFailCount = 0;
 
 // Wallet & drawer UI state
-let DRAWER_MODE = null; // null | 'connect' | 'delegate' | 'account' | 'pair'
-let PENDING_POOL = null; // signer key remembered across connect -> delegate
-let DRAWER_ACTION = 'delegate'; // 'delegate' | 'leave'
-let DRAWER_MSG = null; // { kind: 'info'|'ok'|'err', text: string, txid?: string }
+let DRAWER_MODE = null; // null | 'connect' | 'delegate' | 'claim' | 'account' | 'pair'
+let PENDING_POOL = null;
+let DRAWER_ACTION = 'delegate'; // 'delegate' | 'leave' | 'claim'
+let DRAWER_MSG = null; // { kind: 'info'|'ok'|'err', text: string, txid?: string, showWebWalletLink?: boolean }
+let DRAWER_DONE = null; // { title: string, text: string, txid?: string }
 let DRAWER_BUSY = false;
-let WALLET_STATE = {
-  account: null,
-  connectorId: null,
-  caps: null,
-  tseqAtoms: null,
-  delegation: null, // { signer, amount_atoms, ... } or null
-  loading: false,
-};
+let PREV_FOCUS = null;
+const CLAIMED_SIGNERS = new Set();
+
+function emptyWalletState() {
+  return {
+    account: null,
+    connectorId: null,
+    caps: null,
+    network: null,
+    liquidAtoms: null, // BigInt | null
+    stakedAtoms: null, // BigInt | null
+    recordAtoms: null, // BigInt | null
+    delegation: null,  // normalized getDelegationState() payload
+    loading: false,
+  };
+}
+let WALLET_STATE = emptyWalletState();
 
 const $ = (id) => document.getElementById(id);
 
@@ -1382,8 +1427,20 @@ function isValidTxid(v) {
   return typeof v === 'string' && TXID_RE.test(v);
 }
 
+function isValidPubkey(v) {
+  return typeof v === 'string' && PUBKEY_RE.test(v);
+}
+
 function shortTxid(txid) {
   return txid.slice(0, 8) + '…' + txid.slice(-8);
+}
+
+function explorerTxBase(chain) {
+  return isMainnet(chain) ? SEQ_MAINNET_EXPLORER_TX : SEQ_TESTNET_EXPLORER_TX;
+}
+
+function btcTxBase(chain) {
+  return isMainnet(chain) ? BTC_MAINNET_TX : BTC_TESTNET4_TX;
 }
 
 function txLinkNode(txid, baseUrl) {
@@ -1412,9 +1469,40 @@ function poolDisplayName(signer, declared) {
   return declared === false ? 'Private signer ' + tag : 'Pool ' + tag;
 }
 
-function isMainnet(chain) { return chain === 'sequentia' || chain === 'main'; }
+function isMainnet(chain) { return chain === 'sequentia' || chain === 'main' || chain === 'mainnet'; }
 function tickerOf(chain) { return isMainnet(chain) ? 'SEQ' : 'tSEQ'; }
+function displayAssetSym(sym, chain) {
+  if (isMainnet(chain) && sym === 'tSEQ') return 'SEQ';
+  return String(sym || '');
+}
 function asNum(v) { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
+
+// Exact decimal-string / BigInt atom parsing (real wallet contract returns decimal strings).
+function parseAtomsBigInt(v) {
+  if (typeof v === 'bigint') return v >= 0n ? v : null;
+  if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return BigInt(Math.trunc(v));
+  if (typeof v === 'string' && /^\d+$/.test(v.trim())) {
+    try { return BigInt(v.trim()); } catch (_e) { return null; }
+  }
+  return null;
+}
+
+function atomsToFloat(atomsBig) {
+  const b = parseAtomsBigInt(atomsBig);
+  if (b === null) return null;
+  return Number(b / 100000000n) + Number(b % 100000000n) / 1e8;
+}
+
+function formatSeqAtoms(atomsBig) {
+  const b = parseAtomsBigInt(atomsBig);
+  if (b === null) return '';
+  const whole = b / 100000000n;
+  const frac = b % 100000000n;
+  const approx = Number(whole) + Number(frac) / 1e8;
+  if (approx >= 1e6) return (approx / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (approx >= 1e3) return Math.round(approx).toLocaleString('en-US');
+  return approx.toLocaleString('en-US', { maximumFractionDigits: 4 });
+}
 
 function numText(v, format) {
   const n = asNum(v);
@@ -1424,6 +1512,13 @@ function numText(v, format) {
 
 function intText(v) {
   return numText(v, (n) => Math.round(n).toLocaleString('en-US'));
+}
+
+function fmtExpected(v) {
+  const n = asNum(v);
+  if (n === null) return v == null ? '' : String(v);
+  if (n > 0 && n < 10) return n.toFixed(1).replace(/\.0$/, '');
+  return String(Math.round(n));
 }
 
 function meterPct(share) {
@@ -1538,6 +1633,12 @@ function shortBlocksSpan(blocks, blockSeconds) {
   return '~' + Math.round(s / 86400) + 'd';
 }
 
+function noticeSpanText(d) {
+  const blocks = d ? (asNum(d.notice_blocks) ?? 1440) : 1440;
+  const secs = d ? (asNum(d.block_seconds) ?? 60) : 60;
+  return intText(blocks) + '-block (' + shortBlocksSpan(blocks, secs) + ')';
+}
+
 function tenureText(height, activation, blockSeconds) {
   const h = asNum(height);
   const a = asNum(activation);
@@ -1586,9 +1687,11 @@ function syncWarnings(d) {
   return msgs;
 }
 
+// Small pools owed fewer than STOPPED_AFTER blocks that produced >= 1 block stay 'ok'.
 function production(p) {
   if (p.reliability === undefined) return 'due';
   if (!p.blocks_produced) return p.blocks_expected >= STOPPED_AFTER ? 'stopped' : 'quiet';
+  if (asNum(p.blocks_expected) !== null && p.blocks_expected < STOPPED_AFTER) return 'ok';
   return p.reliability >= 0.9 ? 'ok' : 'missing';
 }
 
@@ -1601,7 +1704,7 @@ function modePlain(p) { return p ? (MODE_PLAIN[p.mode] || p.mode) : 'Private sig
 function modeDescription(p) {
   if (!p) return 'No payout policy committed on-chain. Operator keeps 100% of block rewards.';
   if (p.mode === 'lottery') return 'Each block pays one staker, picked by stake. Same long-run share, paid in whole blocks, zero claiming.';
-  if (p.mode === 'split') return 'Your exact share of every block collects in an on-chain pot.';
+  if (p.mode === 'split') return 'Your exact share of every block collects in an on-chain pot, claimable anytime from your wallet.';
   if (p.mode === 'direct') return 'Every block pays one operator-committed address. The chain stops silent redirects but does not enforce a split.';
   return 'Committed payout policy: ' + String(p.mode);
 }
@@ -1612,10 +1715,11 @@ function feeText(p) {
   return 'n/a';
 }
 
+// Fixed address pools sort after real fee-sharing pools under Lowest Fee (99, never -1).
 function feeValue(p) {
   if (!p) return 100;
   if (p.mode === 'split' || p.mode === 'lottery') return (p.commission_bp || 0) / 100;
-  return -1;
+  return 99;
 }
 
 function policyLine(p) {
@@ -1635,6 +1739,11 @@ function econUptimeSec(e) {
 function hasFull7dHistory(e) {
   const up = econUptimeSec(e);
   return up !== null && up >= FULL_7D_SEC;
+}
+
+function hasFull24hHistory(e) {
+  const up = econUptimeSec(e);
+  return up === null || up >= FULL_24H_SEC;
 }
 
 function fmtUptimeLabel(sec) {
@@ -1741,7 +1850,7 @@ function btcBatchStatusInfo(status) {
 }
 
 // Build asset_id -> { ticker, unitUsd } map from economics.json for decoding pool pots
-function buildAssetLookup(e) {
+function buildAssetLookup(e, chain) {
   const map = Object.create(null);
   if (!e || typeof e !== 'object') return map;
   const ingest = (obj) => {
@@ -1754,7 +1863,8 @@ function buildAssetLookup(e) {
       const amt = asNum(info.amount);
       const usd = asNum(info.usd);
       const price = (amt !== null && amt > 0 && usd !== null && usd > 0) ? (usd / amt) : null;
-      if (!map[aid]) map[aid] = { ticker: sym, unitUsd: price };
+      const ticker = displayAssetSym(sym, chain);
+      if (!map[aid]) map[aid] = { ticker, unitUsd: price };
       else if (map[aid].unitUsd === null && price !== null) map[aid].unitUsd = price;
     }
   };
@@ -1837,7 +1947,6 @@ function buildSigilSvg(fullKey) {
 
   const svg = svgEl('svg', { viewBox: '0 0 44 44', width: '44', height: '44', 'aria-hidden': 'true' });
   svg.appendChild(svgEl('rect', { x: '0', y: '0', width: '44', height: '44', rx: '10', fill: bgCol }));
-  // 5x5 symmetric geometric grid (columns 0,1,2 mirrored to 4,3)
   const cell = 6;
   const pad = 7;
   let bitIdx = 0;
@@ -1906,7 +2015,7 @@ function makeExtensionConnector(win) {
     id: 'extension',
     identity: EXTENSION_ID,
     label: 'Ambra Browser Extension',
-    desc: 'Injected browser wallet (window.sequentia)',
+    desc: 'Sign directly in your browser extension',
     present: () => !!(win && win.sequentia && win.sequentia.isSequentia),
     async available() { return this.present(); },
     async request(method, params) {
@@ -1984,7 +2093,7 @@ function makeWebWalletConnector(win) {
     id: 'webwallet',
     identity: WEBWALLET_ID,
     label: 'Sequentia Web Wallet',
-    desc: 'Same-origin tab (/wallet/) over BroadcastChannel',
+    desc: 'Opens in a browser tab with no install needed',
     url: '/wallet/',
     present: () => !!wallet,
     async available() { if (wallet) return true; return await hello(600); },
@@ -2014,10 +2123,10 @@ function makeWebWalletConnector(win) {
 }
 
 function makeLocalConnector(url) {
-  const SESSION_KEY = 'seqdex.local.session';
-  let session = STORE.get(SESSION_KEY);
+  let session = STORE.get(LOCAL_SESSION_KEY);
   const handlers = new Map();
   let polling = false;
+  let pollToken = 0;
   let lastProbe = { at: 0, ok: false };
 
   async function post(method, params) {
@@ -2035,26 +2144,51 @@ function makeLocalConnector(url) {
     try { j = await r.json(); } catch (_e) {}
     if (!j) throw new Error('Sequentia Core on this computer gave an unreadable response (HTTP ' + r.status + ')');
     if (j.error) {
-      if (j.code === 'no_session') { session = null; STORE.del(SESSION_KEY); }
+      if (j.code === 'no_session') { session = null; STORE.del(LOCAL_SESSION_KEY); }
       throw new Error(j.error);
     }
     return j.result;
   }
 
-  async function poll() {
+  async function poll(myToken) {
     if (polling) return;
     polling = true;
     let after = 0;
-    while (handlers.size) {
+    let firstBatch = true;
+    let backoffMs = 2000;
+    while (handlers.size && myToken === pollToken && session) {
+      const started = Date.now();
       try {
         const r = await fetch(url + '/v1/events?after=' + after, { headers: session ? { 'x-sequentia-session': session } : {} });
+        if (myToken !== pollToken) break;
+        if (!r.ok) {
+          if (r.status === 401 || r.status === 403) {
+            await new Promise((res) => setTimeout(res, backoffMs));
+            backoffMs = Math.min(30000, backoffMs * 2);
+            continue;
+          }
+          throw new Error('HTTP ' + r.status);
+        }
         const j = await r.json();
-        for (const ev of (j.events || [])) {
+        const evs = Array.isArray(j && j.events) ? j.events : [];
+        for (const ev of evs) {
+          // Advance past buffered stale disconnect events on initial catch-up.
+          if (firstBatch && ev && ev.event === 'disconnect') continue;
           for (const fn of handlers.get(ev.event) || []) { try { fn(ev.data); } catch (_e) {} }
         }
-        after = j.next ?? after;
+        firstBatch = false;
+        after = j && j.next !== undefined ? j.next : after;
+        const elapsed = Date.now() - started;
+        if (!evs.length && elapsed < 1000) {
+          await new Promise((res) => setTimeout(res, backoffMs));
+          backoffMs = Math.min(30000, backoffMs * 2);
+        } else {
+          backoffMs = 2000;
+        }
       } catch (_e) {
-        await new Promise((res) => setTimeout(res, 5000));
+        if (myToken !== pollToken) break;
+        await new Promise((res) => setTimeout(res, backoffMs));
+        backoffMs = Math.min(30000, backoffMs * 2);
       }
     }
     polling = false;
@@ -2064,7 +2198,7 @@ function makeLocalConnector(url) {
     id: 'local',
     identity: LOCAL_ID,
     label: 'Sequentia Core Local',
-    desc: 'Your own node via sequentia-connect (127.0.0.1:7419)',
+    desc: 'Connect your desktop Sequentia Core node on this computer',
     url,
     present: () => lastProbe.ok,
     async available() {
@@ -2082,7 +2216,8 @@ function makeLocalConnector(url) {
       const res = await post(method, params);
       if (method === 'connect' && res && res.session) {
         session = res.session;
-        STORE.set(SESSION_KEY, session);
+        STORE.set(LOCAL_SESSION_KEY, session);
+        if (handlers.size && !polling) poll(++pollToken);
         const out = Object.assign({}, res);
         delete out.session;
         return out;
@@ -2092,17 +2227,20 @@ function makeLocalConnector(url) {
     on(event, fn) {
       if (!handlers.has(event)) handlers.set(event, new Set());
       handlers.get(event).add(fn);
-      poll();
+      if (session && !polling) poll(++pollToken);
       return true;
     },
-    forget() { session = null; STORE.del(SESSION_KEY); },
+    forget() {
+      pollToken += 1;
+      session = null;
+      STORE.del(LOCAL_SESSION_KEY);
+    },
   };
 }
 
 function makeRemoteConnector() {
-  const PAIR_KEY = 'seqpools.remote.pairing';
   let kept = null;
-  try { kept = JSON.parse(STORE.get(PAIR_KEY) || 'null'); } catch (_e) { kept = null; }
+  try { kept = JSON.parse(STORE.get(REMOTE_PAIR_KEY) || 'null'); } catch (_e) { kept = null; }
   let T = null, pool = null, sub = null, resumed = null;
   const waiting = new Map();
   const handlers = new Map();
@@ -2167,7 +2305,7 @@ function makeRemoteConnector() {
     if (tell !== false && kept && T) publish({ event: 'disconnect' }).catch(() => {});
     kept = null;
     resumed = null;
-    STORE.del(PAIR_KEY);
+    STORE.del(REMOTE_PAIR_KEY);
     if (sub) { try { sub.close(); } catch (_e) {} sub = null; }
   }
 
@@ -2177,7 +2315,7 @@ function makeRemoteConnector() {
     id: 'phone',
     identity: null,
     label: 'Ambra Mobile QR',
-    desc: 'Pair via nostrconnect:// QR code over Nostr relays',
+    desc: 'Scan a QR code with the Ambra app on your phone',
     present: () => !!kept,
     async available() { return !!kept; },
     paired: () => (kept ? { wallet: kept.wallet, at: kept.at } : null),
@@ -2201,7 +2339,7 @@ function makeRemoteConnector() {
         if (!m || m.result !== secret) return;
         used = true;
         kept = { sk: toHex(sk), wallet: ev.pubkey, relays: PAIR_RELAYS, at: Date.now() };
-        STORE.set(PAIR_KEY, JSON.stringify(kept));
+        STORE.set(REMOTE_PAIR_KEY, JSON.stringify(kept));
         done(kept.wallet);
       });
       return { uri, paired };
@@ -2245,6 +2383,7 @@ const CONNECTORS = {
   phone: makeRemoteConnector(),
 };
 const CONNECTOR_ORDER = ['extension', 'webwallet', 'local', 'phone'];
+const WATCHED_CONNECTORS = new WeakSet();
 let chosenConnector = (() => {
   const v = STORE.get(CHOICE_KEY);
   return v && CONNECTORS[v] ? v : null;
@@ -2290,9 +2429,67 @@ function walletSupports(method) {
   return !!(caps && Array.isArray(caps.methods) && caps.methods.includes(method));
 }
 
-function parseTseqBalanceAtoms(balObj) {
+// Network classification & mismatch check (mainnet vs testnet)
+function normalizeNetKind(net) {
+  if (typeof net !== 'string' || !net.trim()) return null;
+  const s = net.trim().toLowerCase();
+  if (s === 'sequentia' || s === 'main' || s === 'mainnet') return 'mainnet';
+  if (s === 'test' || s === 'testnet' || s === 'testnet3' || s === 'testnet4' || s === 'regtest' || s === 'signet') return 'testnet';
+  return s;
+}
+
+function walletNetworkMismatch() {
+  if (!WALLET_STATE.account || !DATA || !DATA.chain) return null;
+  const wKind = normalizeNetKind(WALLET_STATE.network);
+  if (!wKind) return null;
+  const bKind = isMainnet(DATA.chain) ? 'mainnet' : 'testnet';
+  if (wKind !== bKind) {
+    return { walletNet: wKind, boardNet: bKind };
+  }
+  return null;
+}
+
+// Real getDelegationState() schema normalizer
+function normalizeDelegationState(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const state = typeof raw.state === 'string' ? raw.state : 'unknown';
+  const poolSigner = isValidPubkey(raw.poolSigner) ? raw.poolSigner : null;
+  const stakerPubkey = isValidPubkey(raw.stakerPubkey) ? raw.stakerPubkey : null;
+  const stakedAtoms = parseAtomsBigInt(raw.stakedAtoms);
+  const recordAtoms = parseAtomsBigInt(raw.recordAtoms);
+  const liquidTseqAtoms = parseAtomsBigInt(raw.liquidTseqAtoms);
+  const recordTxid = isValidTxid(raw.recordTxid) ? raw.recordTxid : null;
+  const pendingNotice = raw.pendingNotice == null ? null
+    : (typeof raw.pendingNotice === 'string' ? raw.pendingNotice : (typeof raw.pendingNotice.summary === 'string' ? raw.pendingNotice.summary : String(raw.pendingNotice)));
+  return {
+    stakerPubkey,
+    state,
+    poolSigner,
+    recordAtoms,
+    recordTxid,
+    stakedAtoms,
+    liquidTseqAtoms,
+    canJoin: typeof raw.canJoin === 'boolean' ? raw.canJoin : null,
+    canMove: typeof raw.canMove === 'boolean' ? raw.canMove : null,
+    canLeave: typeof raw.canLeave === 'boolean' ? raw.canLeave : null,
+    pendingNotice,
+  };
+}
+
+function activeDelegatedSigner() {
+  const d = WALLET_STATE.delegation;
+  if (!d || !ACTIVE_DEL_STATES.has(d.state)) return null;
+  return d.poolSigner || null;
+}
+
+function isOwnSigner(signer) {
+  const sp = WALLET_STATE.delegation && WALLET_STATE.delegation.stakerPubkey;
+  return !!(sp && typeof signer === 'string' && sp.toLowerCase() === signer.toLowerCase());
+}
+
+function parseTseqBalanceBigInt(balObj) {
   if (!balObj || typeof balObj !== 'object') return null;
-  const lookup = buildAssetLookup(ECON);
+  const lookup = buildAssetLookup(ECON, DATA ? DATA.chain : 'test');
   let tseqAssetId = null;
   for (const aid of Object.keys(lookup)) {
     if (lookup[aid].ticker === 'tSEQ' || lookup[aid].ticker === 'SEQ') {
@@ -2306,13 +2503,50 @@ function parseTseqBalanceAtoms(balObj) {
     for (const key of [tseqAssetId, 'tSEQ', 'SEQ', 'c8eccacf0953e1931cd31e434d8319101cc36e6c38b0e2104d8687552fae3e40']) {
       if (!key) continue;
       if (Object.hasOwn(b, key) && b[key] != null) {
-        const raw = b[key];
-        const num = typeof raw === 'number' ? raw : Number(raw);
-        if (Number.isFinite(num) && num >= 0) return num;
+        const parsed = parseAtomsBigInt(b[key]);
+        if (parsed !== null) return parsed;
       }
     }
   }
   return null;
+}
+
+function attachConnectorEvents(conn) {
+  if (!conn || WATCHED_CONNECTORS.has(conn)) return;
+  WATCHED_CONNECTORS.add(conn);
+  const onAcct = () => {
+    if (activeConnector() !== conn) return;
+    WALLET_STATE.liquidAtoms = null;
+    WALLET_STATE.stakedAtoms = null;
+    WALLET_STATE.recordAtoms = null;
+    WALLET_STATE.delegation = null;
+    CLAIMED_SIGNERS.clear();
+    restoreWalletSession();
+  };
+  const onNet = (ev) => {
+    if (activeConnector() !== conn) return;
+    const n = typeof ev === 'string' ? ev : (ev && typeof ev.network === 'string' ? ev.network : null);
+    if (n) WALLET_STATE.network = n;
+    refreshWalletDetails();
+  };
+  const onDisc = () => {
+    if (activeConnector() !== conn) return;
+    WALLET_STATE = emptyWalletState();
+    CLAIMED_SIGNERS.clear();
+    DRAWER_DONE = null;
+    DRAWER_BUSY = false;
+    renderWalletChrome();
+    if (DATA) renderPoolsAndHero();
+    if (DRAWER_MODE) {
+      DRAWER_MODE = 'connect';
+      DRAWER_MSG = { kind: 'info', text: 'Your wallet disconnected. Reconnect below to continue.' };
+      renderDrawer();
+    }
+  };
+  try { conn.on('accountsChanged', onAcct); } catch (_e) {}
+  try { conn.on('networkChanged', onNet); } catch (_e) {}
+  try { conn.on('chainChanged', onNet); } catch (_e) {}
+  try { conn.on('disconnect', onDisc); } catch (_e) {}
 }
 
 async function refreshWalletDetails() {
@@ -2321,28 +2555,39 @@ async function refreshWalletDetails() {
   try {
     const caps = await assertGenuine(conn);
     WALLET_STATE.caps = caps;
-    if (walletSupports('getBalances')) {
+    if (WALLET_STATE.account && typeof WALLET_STATE.account.network === 'string') {
+      WALLET_STATE.network = WALLET_STATE.account.network;
+    }
+    if (walletSupports('getNetwork')) {
       try {
-        const bal = await walletRequest('getBalances', {});
-        WALLET_STATE.tseqAtoms = parseTseqBalanceAtoms(bal);
+        const netRes = await walletRequest('getNetwork', {});
+        if (netRes && typeof netRes.network === 'string') WALLET_STATE.network = netRes.network;
       } catch (_e) {}
     }
     if (walletSupports('getDelegationState')) {
       try {
-        const del = await walletRequest('getDelegationState', {});
-        if (del && typeof del === 'object' && del.signer) {
-          WALLET_STATE.delegation = del;
-        } else {
-          WALLET_STATE.delegation = null;
+        const rawDel = await walletRequest('getDelegationState', {});
+        const norm = normalizeDelegationState(rawDel);
+        WALLET_STATE.delegation = norm;
+        if (norm) {
+          WALLET_STATE.stakedAtoms = norm.stakedAtoms;
+          WALLET_STATE.recordAtoms = norm.recordAtoms;
+          if (norm.liquidTseqAtoms !== null) WALLET_STATE.liquidAtoms = norm.liquidTseqAtoms;
         }
       } catch (_e) {
         WALLET_STATE.delegation = null;
       }
     }
+    if (WALLET_STATE.liquidAtoms === null && walletSupports('getBalances')) {
+      try {
+        const bal = await walletRequest('getBalances', {});
+        WALLET_STATE.liquidAtoms = parseTseqBalanceBigInt(bal);
+      } catch (_e) {}
+    }
   } catch (_e) {}
   renderWalletChrome();
   if (DATA) renderPoolsAndHero();
-  if (DRAWER_MODE) renderDrawer();
+  if (DRAWER_MODE && !DRAWER_DONE) renderDrawer();
 }
 
 async function connectVia(id) {
@@ -2355,27 +2600,18 @@ async function connectVia(id) {
   const caps = await assertGenuine(conn);
   const acc = await conn.request('connect', {});
   WALLET_STATE = {
+    ...emptyWalletState(),
     account: acc && typeof acc === 'object' ? acc : null,
     connectorId: id,
     caps,
-    tseqAtoms: null,
-    delegation: null,
-    loading: false,
+    network: acc && typeof acc.network === 'string' ? acc.network : null,
   };
-  try {
-    conn.on('accountsChanged', () => { restoreWalletSession(); });
-    conn.on('disconnect', () => {
-      WALLET_STATE.account = null;
-      WALLET_STATE.delegation = null;
-      WALLET_STATE.tseqAtoms = null;
-      renderWalletChrome();
-      if (DATA) renderPoolsAndHero();
-    });
-  } catch (_e) {}
+  attachConnectorEvents(conn);
   await refreshWalletDetails();
   DRAWER_BUSY = false;
+  DRAWER_DONE = null;
   if (PENDING_POOL) {
-    DRAWER_MODE = 'delegate';
+    DRAWER_MODE = DRAWER_ACTION === 'claim' ? 'claim' : 'delegate';
     DRAWER_MSG = null;
     renderDrawer();
   } else {
@@ -2399,11 +2635,13 @@ async function restoreWalletSession() {
       WALLET_STATE.account = acc;
       WALLET_STATE.connectorId = conn.id;
       WALLET_STATE.caps = caps;
+      if (typeof acc.network === 'string') WALLET_STATE.network = acc.network;
+      attachConnectorEvents(conn);
       await refreshWalletDetails();
       return acc;
     }
   } catch (_e) {}
-  WALLET_STATE.account = null;
+  WALLET_STATE = emptyWalletState();
   renderWalletChrome();
   return null;
 }
@@ -2415,7 +2653,9 @@ function disconnectWallet() {
   chosenConnector = null;
   genuineCache = null;
   STORE.set(CHOICE_KEY, 'none');
-  WALLET_STATE = { account: null, connectorId: null, caps: null, tseqAtoms: null, delegation: null, loading: false };
+  WALLET_STATE = emptyWalletState();
+  CLAIMED_SIGNERS.clear();
+  DRAWER_DONE = null;
   renderWalletChrome();
   if (DATA) renderPoolsAndHero();
   closeDrawer();
@@ -2450,6 +2690,10 @@ function renderWalletChrome() {
   const btn = $('btn-wallet');
   const pos = $('position-bar');
   const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
+  const mainChain = DATA ? isMainnet(DATA.chain) : false;
+  const mismatch = walletNetworkMismatch();
+  const del = WALLET_STATE.delegation;
+  const delSigner = activeDelegatedSigner();
 
   if (btn) {
     if (!WALLET_STATE.account) {
@@ -2460,24 +2704,31 @@ function renderWalletChrome() {
         domEl('span', '', 'Connect Wallet'),
       ]);
     } else {
-      btn.className = 'wallet-pill connected';
+      btn.className = 'wallet-pill connected' + (mismatch ? ' net-mismatch' : '');
       const addr = WALLET_STATE.account.address || WALLET_STATE.account.pubkey || 'Connected';
       btn.title = addr + (WALLET_STATE.connectorId ? ' · ' + CONNECTORS[WALLET_STATE.connectorId].label : '');
       const kids = [
         domEl('span', 'wp-dot'),
         domEl('span', 'wp-addr', shortAddress(addr)),
       ];
-      if (WALLET_STATE.tseqAtoms !== null) {
+      const pillAtoms = WALLET_STATE.stakedAtoms !== null && WALLET_STATE.stakedAtoms > 0n
+        ? WALLET_STATE.stakedAtoms
+        : WALLET_STATE.liquidAtoms;
+      if (pillAtoms !== null) {
         kids.push(domEl('span', 'wp-sep', '·'));
-        kids.push(domEl('span', 'wp-bal', seq(WALLET_STATE.tseqAtoms) + ' ' + ticker));
+        kids.push(domEl('span', 'wp-bal', formatSeqAtoms(pillAtoms) + ' ' + ticker));
       }
-      const delSigner = WALLET_STATE.delegation && WALLET_STATE.delegation.signer;
-      const delBadge = domEl(
-        'span',
-        'wp-del' + (delSigner ? ' active' : ''),
-        delSigner ? ('Delegated: Pool ' + String(delSigner).slice(0, 8)) : 'Not delegated'
-      );
-      kids.push(delBadge);
+      let delBadgeCls = 'wp-del';
+      let delBadgeTxt = 'Not delegated';
+      if (mismatch) {
+        delBadgeCls = 'wp-del bad';
+        delBadgeTxt = 'Wrong network';
+      } else if (delSigner) {
+        const st = del ? del.state : 'in-pool';
+        delBadgeCls = st === 'in-pool' ? 'wp-del active' : 'wp-del warn';
+        delBadgeTxt = (st === 'waiting' ? 'Pending: ' : st === 'leaving' ? 'Leaving: ' : 'Delegated: ') + 'Pool ' + delSigner.slice(0, 8);
+      }
+      kids.push(domEl('span', delBadgeCls, delBadgeTxt));
       setChildren(btn, kids);
     }
   }
@@ -2490,73 +2741,110 @@ function renderWalletChrome() {
   }
 
   pos.hidden = false;
-  const minStakeAtoms = DATA ? (asNum(DATA.min_stake) ?? 4000000000000) : 4000000000000;
-  const liquidAtoms = WALLET_STATE.tseqAtoms ?? 0;
-  const del = WALLET_STATE.delegation;
-  const delSigner = del && del.signer ? String(del.signer) : null;
-  const delAmountAtoms = del && asNum(del.amount_atoms) !== null ? asNum(del.amount_atoms) : 0;
-  const totalAtoms = liquidAtoms + delAmountAtoms;
-  const needsFunds = !delSigner && WALLET_STATE.tseqAtoms !== null && totalAtoms < minStakeAtoms;
-  const bar = domEl('div', 'pos-bar' + (needsFunds ? ' needs-funds' : ''));
+  const staked = WALLET_STATE.stakedAtoms;
+  const liquid = WALLET_STATE.liquidAtoms;
+  const rec = WALLET_STATE.recordAtoms;
+  const needsBond = !mismatch && !delSigner && staked !== null && staked === 0n;
+  const bar = domEl('div', 'pos-bar' + (mismatch ? ' net-mismatch' : needsBond ? ' needs-bond' : ''));
 
   const main = domEl('div', 'pos-main');
   const title = domEl('div', 'pos-title');
   const actions = domEl('div', 'pos-actions');
 
-  if (delSigner) {
+  if (mismatch) {
+    title.appendChild(domEl('span', '', 'Wallet network mismatch'));
+    title.appendChild(domEl('span', 'badge b-bad', 'Wallet: ' + mismatch.walletNet + ' · Board: ' + mismatch.boardNet));
+    main.appendChild(title);
+    main.appendChild(domEl('p', 'pos-sub',
+      'Your connected wallet is on ' + mismatch.walletNet + ', while this board shows ' + mismatch.boardNet + '. Switch networks in your wallet before delegating or leaving.'));
+    const swBtn = domEl('button', 'btn btn-ghost', 'Wallet Details');
+    swBtn.type = 'button';
+    swBtn.onclick = () => openDrawer('account');
+    actions.appendChild(swBtn);
+  } else if (delSigner) {
     const poolObj = DATA && Array.isArray(DATA.pools) ? DATA.pools.find((x) => x.signer === delSigner) : null;
     const isUndeclared = poolObj && poolObj.declared === false;
+    const st = del ? del.state : 'in-pool';
     title.appendChild(domEl('span', '', 'Active Delegation: ' + poolDisplayName(delSigner, poolObj ? poolObj.declared : true)));
-    title.appendChild(domEl('span', isUndeclared ? 'badge b-bad' : 'badge b-ok',
-      isUndeclared ? 'Private signer · 0% rewards' : 'Active'));
+    if (isUndeclared) title.appendChild(domEl('span', 'badge b-bad', 'Private signer · 0% rewards'));
+    else if (st === 'waiting') title.appendChild(domEl('span', 'badge b-warn', 'Waiting to activate'));
+    else if (st === 'leaving') title.appendChild(domEl('span', 'badge b-warn', 'Leaving pool'));
+    else title.appendChild(domEl('span', 'badge b-ok', 'Active'));
     main.appendChild(title);
 
     const net = poolObj ? poolNetApy(poolObj) : null;
-    const subParts = [];
-    if (delAmountAtoms > 0) subParts.push(seq(delAmountAtoms) + ' ' + ticker + ' delegated');
-    if (WALLET_STATE.tseqAtoms !== null) subParts.push(seq(WALLET_STATE.tseqAtoms) + ' ' + ticker + ' liquid');
-    if (net !== null) subParts.push('Est. net APY ~' + fmtApy(net));
-    main.appendChild(domEl('p', 'pos-sub', subParts.join(' · ') || 'Coins stay in your wallet. Leave or switch at any time.'));
+    const subText = (st === 'waiting' || st === 'leaving') && del && del.pendingNotice
+      ? del.pendingNotice
+      : (net !== null
+        ? 'Est. net APY ~' + fmtApy(net) + '. Coins stay in your wallet; earn while offline.'
+        : 'Coins stay in your wallet. Leave or switch at any time.');
+    main.appendChild(domEl('p', 'pos-sub', subText));
+
+    const metrics = domEl('div', 'pos-metrics');
+    if (staked !== null) {
+      const m = domEl('span');
+      m.appendChild(document.createTextNode('Bonded stake: '));
+      m.appendChild(domEl('strong', '', formatSeqAtoms(staked) + ' ' + ticker));
+      metrics.appendChild(m);
+    }
+    if (liquid !== null) {
+      const m = domEl('span');
+      m.appendChild(document.createTextNode('Liquid balance: '));
+      m.appendChild(domEl('strong', '', formatSeqAtoms(liquid) + ' ' + ticker));
+      metrics.appendChild(m);
+    }
+    if (rec !== null && rec > 0n) {
+      const m = domEl('span');
+      m.appendChild(document.createTextNode('Refundable record deposit: '));
+      m.appendChild(domEl('strong', '', formatSeqAtoms(rec) + ' ' + ticker));
+      metrics.appendChild(m);
+    }
+    if (metrics.children.length) main.appendChild(metrics);
 
     if (poolObj && poolObj.policy_in_force && poolObj.policy_in_force.mode === 'split' && walletSupports('claimPoolRewards')) {
       const claimBtn = domEl('button', 'btn btn-warn', 'Claim Pool Rewards');
       claimBtn.type = 'button';
-      claimBtn.onclick = () => openDelegateDrawer(delSigner, 'leave');
+      claimBtn.onclick = () => openClaimDrawer(delSigner);
       actions.appendChild(claimBtn);
     }
     const leaveBtn = domEl('button', 'btn btn-ghost', 'Leave Pool');
     leaveBtn.type = 'button';
     leaveBtn.onclick = () => openDelegateDrawer(delSigner, 'leave');
     actions.appendChild(leaveBtn);
-  } else if (needsFunds) {
-    const mainChain = DATA ? isMainnet(DATA.chain) : false;
-    title.appendChild(domEl('span', '', 'Almost ready to stake'));
-    title.appendChild(domEl('span', 'badge b-warn', seq(totalAtoms) + ' / ' + seq(minStakeAtoms) + ' ' + ticker));
+  } else if (needsBond) {
+    title.appendChild(domEl('span', '', 'Bond stake in your wallet first'));
+    title.appendChild(domEl('span', 'badge b-warn', '0 ' + ticker + ' bonded'));
     main.appendChild(title);
+    const liqTxt = liquid !== null ? (formatSeqAtoms(liquid) + ' ' + ticker + ' liquid') : '';
     main.appendChild(domEl('p', 'pos-sub',
-      'On-chain staking requires at least ' + seq(minStakeAtoms) + ' ' + ticker + '. Top up your wallet to delegate to a pool.'));
-
-    const prog = domEl('div', 'pos-progress');
-    const track = domEl('div', 'pos-progress-bar');
-    const fill = domEl('i');
-    fill.style.width = Math.min(100, Math.max(2, (totalAtoms / minStakeAtoms) * 100)).toFixed(1) + '%';
-    track.appendChild(fill);
-    prog.appendChild(track);
-    const meta = domEl('div', 'pos-progress-meta');
-    meta.appendChild(domEl('span', '', seq(totalAtoms) + ' ' + ticker + ' held'));
-    meta.appendChild(domEl('span', '', seq(Math.max(0, minStakeAtoms - totalAtoms)) + ' ' + ticker + ' needed'));
-    prog.appendChild(meta);
-    main.appendChild(prog);
-
-    if (!mainChain) actions.appendChild(makeLink('/faucet', 'Get Free tSEQ from Faucet ↗', 'btn btn-primary', false));
-    actions.appendChild(makeLink('/dex/', 'Buy ' + ticker + ' on SeqDEX ↗', 'btn', false));
+      (liqTxt ? 'Wallet holds ' + liqTxt + ' and 0 bonded stake. ' : '') +
+      'Register a staking output (any amount) in your wallet Stake tab before delegating to a pool. Your coins never leave your wallet.'));
+    actions.appendChild(makeLink('/wallet/', 'Open Web Wallet ↗', 'btn btn-primary', false));
+    if (liquid !== null && liquid === 0n) {
+      if (!mainChain) actions.appendChild(makeLink('/faucet', 'Get Free tSEQ from Faucet ↗', 'btn', false));
+      actions.appendChild(makeLink('/dex/', 'Buy ' + ticker + ' on SeqDEX ↗', 'btn', false));
+    }
   } else {
     title.appendChild(domEl('span', '', 'Wallet connected · Ready to delegate'));
-    if (WALLET_STATE.tseqAtoms !== null) {
-      title.appendChild(domEl('span', 'badge b-ok', seq(WALLET_STATE.tseqAtoms) + ' ' + ticker + ' available'));
+    if (staked !== null && staked > 0n) {
+      title.appendChild(domEl('span', 'badge b-ok', formatSeqAtoms(staked) + ' ' + ticker + ' bonded'));
     }
     main.appendChild(title);
-    main.appendChild(domEl('p', 'pos-sub', 'Pick any public pool below and click Delegate. Your coins never leave your wallet.'));
+    main.appendChild(domEl('p', 'pos-sub', 'Pick any public pool below and click Delegate. Your coins stay in your wallet and earn while offline.'));
+    const metrics = domEl('div', 'pos-metrics');
+    if (staked !== null) {
+      const m = domEl('span');
+      m.appendChild(document.createTextNode('Bonded stake: '));
+      m.appendChild(domEl('strong', '', formatSeqAtoms(staked) + ' ' + ticker));
+      metrics.appendChild(m);
+    }
+    if (liquid !== null) {
+      const m = domEl('span');
+      m.appendChild(document.createTextNode('Liquid balance: '));
+      m.appendChild(domEl('strong', '', formatSeqAtoms(liquid) + ' ' + ticker));
+      metrics.appendChild(m);
+    }
+    if (metrics.children.length) main.appendChild(metrics);
     const acctBtn = domEl('button', 'btn btn-ghost', 'Wallet Details');
     acctBtn.type = 'button';
     acctBtn.onclick = () => openDrawer('account');
@@ -2572,15 +2860,38 @@ function renderWalletChrome() {
 // Main Board: Hero KPIs, Sync Warnings, Pending Changes & Pool Cards
 // =========================================================================
 function applyChain(chain) {
+  const known = typeof chain === 'string' && chain.length > 0;
   const main = isMainnet(chain);
   const tb = $('testnet-bar');
-  if (tb) tb.hidden = main;
+  if (tb) tb.hidden = !known || main;
+
+  const navFaucet = $('nav-faucet');
+  if (navFaucet) navFaucet.hidden = main;
+  const footFaucet = $('foot-faucet');
+  if (footFaucet) footFaucet.hidden = main;
+
+  const logo = $('brand-logo');
+  if (logo) {
+    logo.src = main
+      ? '/explorer/img/icons/Sequentia-menu-logo.svg'
+      : '/explorer/img/icons/SequentiaTestnet-menu-logo.svg';
+    logo.alt = main ? 'Sequentia' : 'Sequentia Testnet';
+  }
+  const fav = $('site-favicon');
+  if (fav) {
+    fav.href = main
+      ? '/explorer/img/icons/Sequentia-menu-logo.svg'
+      : '/explorer/img/icons/SequentiaTestnet-menu-logo.svg';
+  }
+  if (typeof document !== 'undefined' && typeof document.title === 'string') {
+    document.title = main ? 'Sequentia: Staking pools' : 'Sequentia Testnet: Staking pools';
+  }
 
   const intro = $('intro');
   if (intro) {
     intro.textContent = main
-      ? 'Stake Sequence (SEQ) with a pool and earn real protocol fees in multiple assets plus native Bitcoin. Your coins stay in your wallet and you can leave any pool at any time.'
-      : 'Stake Sequence (tSEQ on testnet) with a pool and earn real protocol fees in multiple assets plus native Bitcoin. Your coins stay in your wallet and you can leave any pool at any time.';
+      ? 'Stake Sequence (SEQ) with a pool and earn real protocol fees in multiple assets plus native Bitcoin while your wallet stays offline (no 24/7 node needed). Your coins stay in your wallet and you can leave any pool at any time.'
+      : 'Stake Sequence (tSEQ on testnet) with a pool and earn real protocol fees in multiple assets plus native Bitcoin while your wallet stays offline (no 24/7 node needed). Your coins stay in your wallet and you can leave any pool at any time.';
   }
 
   const s1t = $('step1-title');
@@ -2609,6 +2920,7 @@ function renderHeroStats(d) {
   const grossApy = liveGrossApy();
   const uptime = econUptimeSec(ECON);
   const upLabel = fmtUptimeLabel(uptime);
+  const full24h = hasFull24hHistory(ECON);
   const staleEcon = isEconStale(ECON);
   const priceOk = !!(ECON && ECON.price_status === 'ok');
   const tvlNum = ECON && ECON.staking ? asNum(ECON.staking.staked_tvl_usd) : null;
@@ -2628,7 +2940,10 @@ function renderHeroStats(d) {
   if (grossApy !== null) {
     const winSuffix = upLabel ? (' · ' + upLabel) : '';
     c1Sub.textContent = 'Real fees only · 0% inflation' + winSuffix;
-    c1.title = 'Annualized 24h real protocol fee run-rate (SeqDEX + network tx fees + real Levo). Excludes simulated fees.' + (upLabel ? ' Current tracking window: ' + upLabel + '.' : '');
+    c1.title = (full24h
+      ? 'Annualized 24h real protocol fee run-rate (SeqDEX + network tx fees + real Levo).'
+      : 'Annualized real protocol fee run-rate over the current tracked window (' + (upLabel || 'under 24h') + ').')
+      + ' Excludes simulated fees.';
   } else if (ECON && !priceOk) {
     c1Sub.textContent = 'Paused while asset pricing refreshes';
   } else {
@@ -2660,11 +2975,11 @@ function renderHeroStats(d) {
     intText(noticeBlocks) + '-block (' + noticeSpan + ') warning before fee increases'));
   cards.push(c3);
 
-  // Card 4: MINIMUM STAKE
+  // Card 4: POOL / SOLO FLOOR (delegators have no 40,000 minimum!)
   const c4 = domEl('div', 'stat');
-  c4.appendChild(domEl('div', 'stat-k', 'Minimum Stake'));
+  c4.appendChild(domEl('div', 'stat-k', 'Pool / Solo Floor'));
   c4.appendChild(domEl('div', 'stat-v', numText(d.min_stake, seq) + ' ' + ticker));
-  c4.appendChild(domEl('div', 'stat-sub', 'On-chain floor for solo & delegated staking'));
+  c4.appendChild(domEl('div', 'stat-sub', 'Total weight a pool or solo node needs; delegate any staked amount'));
   cards.push(c4);
 
   setChildren(container, cards);
@@ -2730,8 +3045,9 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
   const win = intText(d.window || 0);
   const winSpan = blocksSpan(asNum(d.window) ?? 0, asNum(d.block_seconds) ?? 60);
   const shortSpan = shortBlocksSpan(asNum(d.window) ?? 0, asNum(d.block_seconds) ?? 60);
-  const delSigner = WALLET_STATE.delegation && WALLET_STATE.delegation.signer;
+  const delSigner = activeDelegatedSigner();
   const isCurrent = !!(delSigner && delSigner === p.signer);
+  const ownSigner = isOwnSigner(p.signer);
   const isStopped = state === 'stopped';
   const priceOk = !!(ECON && ECON.price_status === 'ok');
 
@@ -2752,27 +3068,39 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
   const titleRow = domEl('div', 'pc-title-row');
   titleRow.appendChild(domEl('h3', 'pc-name', poolDisplayName(p.signer, isDeclared)));
 
-  // Payout style badge
   if (!isDeclared || !pol) {
     titleRow.appendChild(domEl('span', 'badge b-bad', 'Private signer · keeps 100% of rewards'));
   } else {
     titleRow.appendChild(domEl('span', 'badge b-mode', modePlain(pol)));
   }
 
-  // Production status badge
-  const relPct = asNum(p.reliability) !== null ? Math.round(p.reliability * 100) + '%' : '';
-  const prodBadgeMap = {
-    due: ['badge', 'Not yet due'],
-    ok: ['badge b-ok', relPct ? ('Reliable ' + relPct) : 'On target'],
-    missing: ['badge b-warn', relPct ? ('Missing blocks (' + relPct + ')') : 'Missing blocks'],
-    quiet: ['badge', 'No block yet'],
-    stopped: ['badge b-bad', 'Not producing'],
-  };
-  const [pbCls, pbTxt] = prodBadgeMap[state] || ['badge', 'Unknown'];
+  // Production status badge (never displays >100% like "Reliable 101%")
+  const relNum = asNum(p.reliability);
+  const prodNum = asNum(p.blocks_produced);
+  const expNum = asNum(p.blocks_expected);
+  let pbCls = 'badge';
+  let pbTxt = 'Unknown';
+  if (state === 'due') {
+    pbTxt = 'Not yet due';
+  } else if (state === 'ok') {
+    pbCls = 'badge b-ok';
+    const atOrAbove = (prodNum !== null && expNum !== null && prodNum >= expNum) || (relNum !== null && relNum >= 1);
+    if (atOrAbove || relNum === null) pbTxt = 'On target';
+    else pbTxt = 'On target (' + Math.min(100, Math.round(relNum * 100)) + '%)';
+  } else if (state === 'missing') {
+    pbCls = 'badge b-warn';
+    pbTxt = relNum !== null ? ('Missing blocks (' + Math.round(relNum * 100) + '%)') : 'Missing blocks';
+  } else if (state === 'quiet') {
+    pbTxt = 'No block yet';
+  } else if (state === 'stopped') {
+    pbCls = 'badge b-bad';
+    pbTxt = 'Not producing';
+  }
   titleRow.appendChild(domEl('span', pbCls, pbTxt));
 
   if (isCurrent) titleRow.appendChild(domEl('span', 'badge b-ok', 'Your Pool'));
-  if (!p.eligible) titleRow.appendChild(domEl('span', 'badge b-bad', 'Below minimum stake'));
+  if (ownSigner) titleRow.appendChild(domEl('span', 'badge b-warn', 'Your own signer'));
+  if (!p.eligible) titleRow.appendChild(domEl('span', 'badge b-bad', 'Below pool floor'));
   if (!p.committee_ready) titleRow.appendChild(domEl('span', 'badge b-bad', 'Cannot certify blocks'));
   if (sharedOpening(p.signer)) titleRow.appendChild(domEl('span', 'badge b-bad', 'Same opening as another signer'));
   if ((p.policy_pending || []).length) titleRow.appendChild(domEl('span', 'badge b-warn', 'Change announced'));
@@ -2794,10 +3122,12 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
   idWrap.appendChild(titleBlock);
   top.appendChild(idWrap);
 
-  // Primary CTA button (never shown for private signers or stopped pools)
+  // Primary CTA button (never shown for private signers, stopped pools, invalid keys, or self-signer)
   const ctaWrap = domEl('div', 'pc-cta-wrap');
-  if (isDeclared && pol && !isStopped) {
-    if (isCurrent) {
+  if (isDeclared && pol && !isStopped && isValidPubkey(p.signer)) {
+    if (ownSigner) {
+      ctaWrap.appendChild(domEl('span', 'badge', 'Your own signer'));
+    } else if (isCurrent) {
       const leaveBtn = domEl('button', 'btn btn-warn', 'Current Pool · Leave');
       leaveBtn.type = 'button';
       leaveBtn.onclick = () => openDelegateDrawer(p.signer, 'leave');
@@ -2838,7 +3168,7 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
   mApy.appendChild(domEl('div', 'pc-ms', feeSub));
   metrics.appendChild(mApy);
 
-  // Metric 2: Total Stake + Share Bar (visible on desktop & mobile!)
+  // Metric 2: Total Stake + Share Bar (visible on desktop & mobile)
   const mStake = domEl('div', 'pc-metric');
   mStake.appendChild(domEl('div', 'pc-mk', 'Total Stake'));
   mStake.appendChild(domEl('div', 'pc-mv', numText(p.weight, seq) + ' ' + ticker));
@@ -2850,10 +3180,10 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
   mStake.appendChild(domEl('div', 'pc-ms', (pct(p.network_share) || numText(p.network_share)) + ' of network'));
   metrics.appendChild(mStake);
 
-  // Metric 3: Production
+  // Metric 3: Production (1 decimal on expected when < 10)
   const mProd = domEl('div', 'pc-metric');
   mProd.appendChild(domEl('div', 'pc-mk', 'Production (' + shortSpan + ')'));
-  const expStr = numText(p.blocks_expected, (n) => String(Math.round(n)));
+  const expStr = fmtExpected(p.blocks_expected);
   const prodStr = numText(p.blocks_produced);
   const lastSeen = asNum(p.last_block_time);
   if (state === 'due') {
@@ -2887,17 +3217,15 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
 
   card.appendChild(metrics);
 
-  // Steady payouts inline amber warning + Decoded Pool Pot (NEVER raw 64-hex hashes on card)
+  // Steady payouts inline amber warning + Decoded Pool Pot (no raw UTXO count on collapsed card)
   if (isDeclared && pol && pol.mode === 'split') {
     card.appendChild(domEl('div', 'pc-split-warn',
       'Claim rewards before leaving this pool: unclaimed pot rewards are forfeited.'));
     const decoded = decodePot(p.pot, assetLookup, priceOk);
     if (decoded.count > 0) {
       const potStrip = domEl('div', 'pc-pot-strip');
-      const potOutCount = asNum(p.pot_outputs) ?? 0;
       const potTitle = 'Unclaimed pool pot' +
-        (decoded.totalUsd !== null ? ' (~' + fmtUsd(decoded.totalUsd) + ')' : '') +
-        (potOutCount > 0 ? ' · ' + Math.round(potOutCount).toLocaleString('en-US') + ' outputs' : '') + ':';
+        (decoded.totalUsd !== null ? ' (~' + fmtUsd(decoded.totalUsd) + ')' : '') + ':';
       potStrip.appendChild(domEl('span', 'pc-pot-label', potTitle));
       for (const item of decoded.known.slice(0, 6)) {
         const chip = domEl('span', 'pc-pot-chip');
@@ -2935,7 +3263,6 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
     const detail = domEl('div', 'pc-detail');
     const grid = domEl('div', 'dgrid');
 
-    // Full key
     const dKey = domEl('div');
     dKey.appendChild(domEl('h4', '', 'Full pool key'));
     dKey.appendChild(domEl('pre', 'mono', String(p.signer || '')));
@@ -2943,13 +3270,14 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
       String(p.signer || '').slice(0, KEY_EDGE) + ' and ' + String(p.signer || '').slice(-KEY_EDGE) + ') or the full key.'));
     grid.appendChild(dKey);
 
-    // Delegate / CLI instructions
     const dDel = domEl('div');
     dDel.appendChild(domEl('h4', '', 'Delegate'));
     if (!isDeclared) {
       dDel.appendChild(domEl('p', '', 'Not offered. This signer has not declared a payout policy and keeps 100% of block rewards.'));
     } else if (isStopped) {
       dDel.appendChild(domEl('p', '', 'Not offered. This pool has produced no block in the last ' + win + ' blocks (' + winSpan + '), so weight lent to it earns nothing until it produces again.'));
+    } else if (!isValidPubkey(p.signer)) {
+      dDel.appendChild(domEl('p', '', 'Not offered. Pool key format is invalid.'));
     } else {
       const p1 = domEl('p');
       p1.appendChild(document.createTextNode('Web wallet: '));
@@ -2960,11 +3288,10 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
       p1.appendChild(domEl('span', 'mono', String(p.signer || '').slice(-KEY_EDGE)));
       p1.appendChild(document.createTextNode('.'));
       dDel.appendChild(p1);
-      dDel.appendChild(domEl('pre', 'mono', 'sequentia-cli -rpcwallet=<wallet> delegatestake "' + String(p.signer || '') + '"'));
+      dDel.appendChild(domEl('pre', 'mono', 'sequentia-cli -rpcwallet=<wallet> delegatestake "' + p.signer + '"'));
     }
     grid.appendChild(dDel);
 
-    // Payout in force
     const dPol = domEl('div');
     dPol.appendChild(domEl('h4', '', 'Payout in force'));
     if (pol) {
@@ -2976,7 +3303,6 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
     dPol.appendChild(domEl('p', 'small muted', "Node's description: " + String(p.payout || '')));
     grid.appendChild(dPol);
 
-    // Last block & Announced change
     const dBlk = domEl('div');
     dBlk.appendChild(domEl('h4', '', 'Last block & announced changes'));
     if (p.last_block_height) {
@@ -2995,7 +3321,6 @@ function buildPoolCard(p, d, sharedOpening, assetLookup) {
     }
     grid.appendChild(dBlk);
 
-    // Decoded pot details for split pools
     if (pol && pol.mode === 'split') {
       const dPot = domEl('div');
       dPot.appendChild(domEl('h4', '', 'Unclaimed pot details'));
@@ -3048,7 +3373,6 @@ function renderPoolsAndHero() {
   renderHeroStats(d);
   renderWalletChrome();
 
-  // Update segmented toggle counts & active styling
   const cntPub = $('cnt-public');
   const cntPriv = $('cnt-private');
   if (cntPub) cntPub.textContent = String(declared.length);
@@ -3085,7 +3409,7 @@ function renderPoolsAndHero() {
     return (asc ? -1 : 1) * (av < bv ? 1 : -1);
   });
 
-  const assetLookup = buildAssetLookup(ECON);
+  const assetLookup = buildAssetLookup(ECON, d.chain);
   const listEl = $('pool-list');
   if (listEl) {
     if (!activeList.length) {
@@ -3108,7 +3432,6 @@ function renderPoolsAndHero() {
     }
   }
 
-  // Ensure calculator pool default points to first producing declared pool
   const producingDeclared = declared.filter((p) => production(p) !== 'stopped' && p.policy_in_force && (p.policy_in_force.mode === 'split' || p.policy_in_force.mode === 'lottery'));
   if (!CALC_POOL && producingDeclared.length) {
     CALC_POOL = producingDeclared[0].signer;
@@ -3143,7 +3466,7 @@ function computeCalcEstimate(stakeTseq, feeBp, grossApyPct, tseqPriceUsd, period
   return { netApyPct, estTseq, estUsd };
 }
 
-function getRealAssetWeights(e) {
+function getRealAssetWeights(e, chain) {
   if (!e || e.price_status !== 'ok') return [];
   const acc24 = e.accrued_24h && typeof e.accrued_24h === 'object' ? e.accrued_24h : {};
   const dist24 = e.distributed && e.distributed['24h'] && typeof e.distributed['24h'] === 'object' ? e.distributed['24h'] : {};
@@ -3164,7 +3487,7 @@ function getRealAssetWeights(e) {
     const amt = info ? Math.max(0, asNum(info.amount) ?? 0) : 0;
     const unitUsd = (amt > 0 && usd > 0) ? (usd / amt) : null;
     totalUsd += usd;
-    items.push({ sym, usd, unitUsd });
+    items.push({ sym: displayAssetSym(sym, chain), usd, unitUsd });
   }
   if (totalUsd <= 0) return [];
   return items
@@ -3186,12 +3509,8 @@ function renderCalculatorCard() {
     return;
   }
   const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
-  const main = DATA ? isMainnet(DATA.chain) : false;
-  const minStakeTseq = DATA && asNum(DATA.min_stake) !== null ? Math.round(DATA.min_stake / 1e8) : 40000;
   const declared = (DATA && Array.isArray(DATA.pools) ? DATA.pools : [])
     .filter((p) => p.declared !== false && production(p) !== 'stopped' && p.policy_in_force && (p.policy_in_force.mode === 'split' || p.policy_in_force.mode === 'lottery'));
-  const grossApy = liveGrossApy();
-  const tseqPrice = ECON && ECON.price_status === 'ok' && ECON.staking ? asNum(ECON.staking.tseq_price_usd) : null;
 
   const kids = [];
   const top = domEl('div', 'studio-card-top');
@@ -3199,7 +3518,6 @@ function renderCalculatorCard() {
   top.appendChild(domEl('span', 'badge', 'Real fee run-rate'));
   kids.push(top);
 
-  // Stake input row
   const inRow = domEl('div', 'calc-input-row');
   const numIn = domEl('input', 'calc-input');
   numIn.id = 'calc-amount';
@@ -3217,9 +3535,9 @@ function renderCalculatorCard() {
   inRow.appendChild(domEl('span', 'calc-unit', ticker));
   kids.push(inRow);
 
-  // Quick presets
+  // Presets starting at 1K (no false 40K delegator minimum)
   const presets = domEl('div', 'calc-presets');
-  for (const val of [40000, 50000, 100000, 250000, 1000000]) {
+  for (const val of [1000, 10000, 40000, 100000, 1000000]) {
     const label = val >= 1e6 ? '1M' : (val / 1e3) + 'K';
     const pb = domEl('button', 'preset-btn' + (CALC_STAKE === val ? ' active' : ''), label);
     pb.type = 'button';
@@ -3231,24 +3549,22 @@ function renderCalculatorCard() {
   }
   kids.push(presets);
 
-  // Range slider
   const slider = domEl('input', 'calc-slider');
   slider.id = 'calc-slider';
   slider.type = 'range';
-  slider.min = String(minStakeTseq);
+  slider.min = '1000';
   slider.max = '2000000';
-  slider.step = '10000';
-  slider.value = String(Math.min(2000000, Math.max(minStakeTseq, CALC_STAKE)));
+  slider.step = '1000';
+  slider.value = String(Math.min(2000000, Math.max(1000, CALC_STAKE)));
   if (typeof slider.setAttribute === 'function') slider.setAttribute('aria-label', 'Adjust stake amount');
   slider.oninput = () => {
-    CALC_STAKE = Number(slider.value) || minStakeTseq;
+    CALC_STAKE = Number(slider.value) || 1000;
     const inp = $('calc-amount');
     if (inp) inp.value = String(CALC_STAKE);
     renderCalculatorOutputOnly();
   };
   kids.push(slider);
 
-  // Pool selector + Annual/Monthly toggle
   const ctrls = domEl('div', 'calc-controls');
   const sel = domEl('select', 'calc-pool-select');
   sel.id = 'calc-pool';
@@ -3291,9 +3607,9 @@ function renderCalculatorCard() {
 function renderCalculatorOutputOnly() {
   const wrap = $('calc-output-wrap');
   if (!wrap) return;
-  const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
-  const main = DATA ? isMainnet(DATA.chain) : false;
-  const minStakeTseq = DATA && asNum(DATA.min_stake) !== null ? Math.round(DATA.min_stake / 1e8) : 40000;
+  const chain = DATA ? DATA.chain : 'test';
+  const ticker = tickerOf(chain);
+  const main = isMainnet(chain);
   const pools = DATA && Array.isArray(DATA.pools) ? DATA.pools : [];
   const selectedPool = CALC_POOL && CALC_POOL !== '__solo__' ? pools.find((p) => p.signer === CALC_POOL) : null;
   const feeBp = selectedPool && selectedPool.policy_in_force ? (asNum(selectedPool.policy_in_force.commission_bp) ?? 0) : 0;
@@ -3313,28 +3629,22 @@ function renderCalculatorOutputOnly() {
   const est = computeCalcEstimate(CALC_STAKE, feeBp, grossApy, tseqPrice, CALC_PERIOD);
   const outBox = domEl('div', 'calc-output');
   const periodWord = CALC_PERIOD === 'monthly' ? 'month' : 'year';
-  outBox.appendChild(domEl('div', 'calc-out-k', 'Estimated ' + (CALC_PERIOD === 'monthly' ? 'monthly' : 'annual') + ' rewards (net of ' + feePct(feeBp) + ' pool fee)'));
+  outBox.appendChild(domEl('div', 'calc-out-k', 'Estimated ' + (CALC_PERIOD === 'monthly' ? 'monthly' : 'annual') + ' multi-asset rewards (net of ' + feePct(feeBp) + ' pool fee)'));
 
   const mainRow = domEl('div', 'calc-out-main');
   if (est) {
-    mainRow.appendChild(domEl('span', 'calc-out-seq', '~' + fmtTseqUnits(est.estTseq) + ' ' + ticker + ' / ' + periodWord));
+    mainRow.appendChild(domEl('span', 'calc-out-seq', '~' + fmtTseqUnits(est.estTseq) + ' ' + ticker + ' equiv. / ' + periodWord));
     if (est.estUsd !== null) {
-      mainRow.appendChild(domEl('span', 'calc-out-usd', '~' + fmtUsd(est.estUsd) + (main ? '' : ' testnet ref.')));
+      mainRow.appendChild(domEl('span', 'calc-out-usd', '~' + fmtUsd(est.estUsd) + (main ? ' USD' : ' testnet ref.')));
     }
   } else {
-    mainRow.appendChild(domEl('span', 'calc-out-seq', '0 ' + ticker));
+    mainRow.appendChild(domEl('span', 'calc-out-seq', '0 ' + ticker + ' equiv.'));
   }
   outBox.appendChild(mainRow);
-
-  const subParts = ['Est. net APY: ' + (est ? fmtApy(est.netApyPct) : fmtApy(grossApy))];
-  if (CALC_STAKE > 0 && CALC_STAKE < minStakeTseq) {
-    subParts.push('Note: minimum ' + minStakeTseq.toLocaleString('en-US') + ' ' + ticker + ' required to stake on-chain');
-  }
-  outBox.appendChild(domEl('div', 'calc-out-sub', subParts.join(' · ')));
+  outBox.appendChild(domEl('div', 'calc-out-sub', 'Est. net APY: ' + (est ? fmtApy(est.netApyPct) : fmtApy(grossApy)) + ' · Delegate any staked amount to a pool'));
   kids.push(outBox);
 
-  // Multi-asset reward basket breakdown
-  const weights = getRealAssetWeights(ECON);
+  const weights = getRealAssetWeights(ECON, chain);
   if (weights.length && est && est.estUsd !== null && est.estUsd > 0) {
     kids.push(domEl('div', 'calc-basket-title', 'Estimated multi-asset reward basket (' + (CALC_PERIOD === 'monthly' ? 'per month' : 'per year') + ')'));
     const basket = domEl('div', 'calc-basket');
@@ -3365,6 +3675,8 @@ function renderCalculatorOutputOnly() {
 function renderRevenueCard() {
   const card = $('revenue-card');
   if (!card) return;
+  const chain = DATA ? DATA.chain : 'test';
+  const ticker = tickerOf(chain);
   const kids = [];
   const top = domEl('div', 'studio-card-top');
   top.appendChild(domEl('h3', '', 'Where staker rewards come from'));
@@ -3386,6 +3698,9 @@ function renderRevenueCard() {
   const minBtcSats = btc && btc.caps && asNum(btc.caps.min_recipient_sats) !== null
     ? fmtSats(btc.caps.min_recipient_sats)
     : '5,000 sats';
+  const uptime = econUptimeSec(ECON);
+  const upLabel = fmtUptimeLabel(uptime);
+  const full24h = hasFull24hHistory(ECON);
 
   if (!priceOk) {
     const deg = domEl('div', 'econ-degraded');
@@ -3401,18 +3716,19 @@ function renderRevenueCard() {
     const tvl = ECON.staking ? asNum(ECON.staking.staked_tvl_usd) : null;
     const hasTvl = tvl !== null && tvl > 0;
 
-    // Single clear annualized 24h fee run-rate (avoids accrued vs distributed confusion on main view)
     const hl = domEl('div', 'rev-headline');
     const hlL = domEl('div');
-    hlL.appendChild(domEl('div', 'econ-metric-k', 'Annualized 24h real fee run-rate'));
+    hlL.appendChild(domEl('div', 'econ-metric-k',
+      full24h ? 'Annualized 24h real fee run-rate' : ('Annualized fee run-rate (' + (upLabel || 'current window') + ')')));
     hlL.appendChild(domEl('div', 'rev-big', annualizedUsd !== null ? (fmtUsd(annualizedUsd) + ' / yr') : 'n/a'));
     hl.appendChild(hlL);
     const hlR = domEl('div', 'rev-sub');
-    hlR.textContent = dailyRealUsd !== null ? (fmtUsd(dailyRealUsd) + ' / 24h across active protocol fees') : '';
+    hlR.textContent = dailyRealUsd !== null
+      ? (fmtUsd(dailyRealUsd) + (full24h ? ' accrued in last 24h' : ' accrued in current window'))
+      : '';
     hl.appendChild(hlR);
     kids.push(hl);
 
-    // Proportional horizontal stacked bar across 3 real fee sources
     const dexApy = Math.max(0, asNum(bd.seqdex_5bps) ?? 0);
     const txApy = Math.max(0, asNum(bd.base_tx_fees) ?? 0);
     const levoApy = Math.max(0, asNum(bd.levo_real_400bps) ?? 0);
@@ -3452,7 +3768,7 @@ function renderRevenueCard() {
       left.appendChild(domEl('span', 'rev-item-name', label));
       row.appendChild(left);
       const right = domEl('div', 'rev-item-val');
-      right.appendChild(document.createTextNode(hasTvl ? fmtApy(apyVal) : 'n/a'));
+      right.appendChild(document.createTextNode(hasTvl ? (fmtApy(apyVal) + ' APY') : 'n/a'));
       if (sumApy > 0) right.appendChild(domEl('span', '', '(' + shareP.toFixed(1) + '%)'));
       row.appendChild(right);
       legend.appendChild(row);
@@ -3460,12 +3776,11 @@ function renderRevenueCard() {
     kids.push(legend);
   }
 
-  // Non-custodial & protocol fee facts (balances Rewards Studio right column cleanly)
   const pts = domEl('ul', 'rev-points');
   [
     'Zero new-token inflation: every reward comes from live protocol and trading fees.',
-    'Non-custodial by consensus: your coins remain under your own spending key at all times.',
-    'Switch or leave any pool at any time, with 1,440-block (~24h) notice before fee raises.',
+    'Non-custodial by consensus: your coins stay under your own spending key and earn while offline.',
+    'Switch or leave any pool at any time, with ' + noticeSpanText(DATA) + ' notice before fee raises.',
   ].forEach((txt) => {
     const li = domEl('li');
     li.appendChild(domEl('span', 'chk', '✓'));
@@ -3474,10 +3789,9 @@ function renderRevenueCard() {
   });
   kids.push(pts);
 
-  // Multi-asset + Native Bitcoin L1 summary (concise, zero giant zero-filled boxes)
   const box = domEl('div', 'rev-assets-box');
   box.appendChild(domEl('p', '',
-    'Paid automatically in 6 Sequentia assets (USDX, EURX, GOLD, SILVR, OILX, tSEQ) via block coinbases, plus Native Bitcoin (BTC) on L1 once recipient shares reach ' + minBtcSats + '.'));
+    'Paid automatically in 6 Sequentia assets (USDX, EURX, GOLD, SILVR, OILX, ' + ticker + ') via block coinbases, plus Native Bitcoin (BTC) on L1 once recipient shares reach ' + minBtcSats + '.'));
   const chips = domEl('div', 'rev-chips');
   const trackedTotal = assetKeys.length || FEE_ASSETS.length;
   chips.appendChild(domEl('span', activeCount > 0 ? 'badge b-ok' : 'badge b-warn',
@@ -3516,10 +3830,11 @@ function setOnChainOpen(open) {
   if (caret) caret.textContent = ONCHAIN_OPEN ? 'Hide ▴' : 'Show ▾';
 }
 
-function buildDripsListNode(confirmedDrips, showUsd) {
+function buildDripsListNode(confirmedDrips, showUsd, chain) {
   if (!confirmedDrips.length) {
     return domEl('div', 'econ-empty', 'No confirmed coinbase fee drips recorded yet.');
   }
+  const expBase = explorerTxBase(chain);
   const list = domEl('div', 'econ-tx-list');
   const hdr = domEl('div', 'econ-tx-row econ-tx-hdr');
   ['Asset', 'Source', 'Amount', 'USD', 'Block', 'Txid'].forEach((label, idx) => {
@@ -3529,8 +3844,9 @@ function buildDripsListNode(confirmedDrips, showUsd) {
 
   confirmedDrips.forEach((d) => {
     const row = domEl('div', 'econ-tx-row');
+    const sym = displayAssetSym(d.asset || 'n/a', chain);
     const assetCell = domEl('div', 'econ-tx-cell', undefined, 'Asset');
-    assetCell.appendChild(domEl('strong', '', String(d.asset || 'n/a')));
+    assetCell.appendChild(domEl('strong', '', sym));
     row.appendChild(assetCell);
 
     const src = dripSourceInfo(d.sources);
@@ -3539,7 +3855,7 @@ function buildDripsListNode(confirmedDrips, showUsd) {
     row.appendChild(srcCell);
 
     row.appendChild(domEl('div', 'econ-tx-cell econ-tx-num mono',
-      fmtAssetAmt(d.amount) + ' ' + String(d.asset || ''), 'Amount'));
+      fmtAssetAmt(d.amount) + ' ' + sym, 'Amount'));
     row.appendChild(domEl('div', 'econ-tx-cell econ-tx-num' + (showUsd ? '' : ' muted'),
       showUsd ? fmtUsd(d.usd_value) : 'n/a', 'USD'));
 
@@ -3550,24 +3866,29 @@ function buildDripsListNode(confirmedDrips, showUsd) {
     row.appendChild(domEl('div', 'econ-tx-cell muted small', blkParts.join(' · ') || 'Confirmed', 'Block'));
 
     const txCell = domEl('div', 'econ-tx-cell', undefined, 'Txid');
-    txCell.appendChild(txLinkNode(d.txid, SEQ_EXPLORER_TX));
+    txCell.appendChild(txLinkNode(d.txid, expBase));
     row.appendChild(txCell);
     list.appendChild(row);
   });
   return list;
 }
 
-function buildBtcPayoutCard(btc) {
+function buildBtcPayoutCard(btc, chain) {
+  const main = isMainnet(chain);
+  const netLabel = main ? 'Bitcoin mainnet' : 'Bitcoin testnet4';
+  const addrHint = main ? 'bc1q...' : 'tb1q...';
+  const mempoolBase = btcTxBase(chain);
+
   const btcCard = domEl('div', 'econ-subpanel');
   const btcTop = domEl('div', 'econ-subpanel-top');
   btcTop.appendChild(domEl('h3', '', 'Native Bitcoin L1 staker payouts'));
   const btcBadges = domEl('div', 'rev-chips');
-  btcBadges.appendChild(domEl('span', 'badge', 'Bitcoin testnet4'));
+  btcBadges.appendChild(domEl('span', 'badge', netLabel));
   btcBadges.appendChild(domEl('span', btc.enabled ? 'badge b-ok' : 'badge', btc.enabled ? 'Enabled' : 'Disabled'));
   btcTop.appendChild(btcBadges);
   btcCard.appendChild(btcTop);
   btcCard.appendChild(domEl('p', 'small dim',
-    'Direct testnet4 BTC (tb1q...) P2WPKH payouts sent on Bitcoin L1 to stakers and delegators.'));
+    'Direct ' + netLabel + ' BTC (' + addrHint + ') P2WPKH payouts sent on Bitcoin L1 to stakers and delegators.'));
 
   const btcCaps = btc.caps && typeof btc.caps === 'object' ? btc.caps : {};
   const btcStats = domEl('div', 'econ-btc-stats');
@@ -3603,15 +3924,16 @@ function buildBtcPayoutCard(btc) {
   );
   btcCard.appendChild(btcStats);
 
-  btcCard.appendChild(domEl('div', 'econ-subhead', 'Recent testnet4 BTC payout batches'));
+  btcCard.appendChild(domEl('div', 'econ-subhead', 'Recent ' + netLabel + ' BTC payout batches'));
   const batches = Array.isArray(btc.recent_batches) ? btc.recent_batches.slice(0, 8) : [];
   if (!batches.length) {
     btcCard.appendChild(domEl('div', 'econ-empty',
-      'No testnet4 BTC payout batches sent yet. Payouts batch automatically once recipient shares reach the minimum threshold.'));
+      'No ' + netLabel + ' BTC payout batches sent yet. Payouts batch automatically once recipient shares reach the minimum threshold.'));
   } else {
     const blist = domEl('div', 'econ-tx-list');
     const bhdr = domEl('div', 'econ-tx-row econ-tx-hdr econ-tx-btc');
-    ['Status', 'Amount', 'Recipients', 'Time', 'Testnet4 txid'].forEach((label, idx) => {
+    const txColLabel = main ? 'Bitcoin L1 txid' : 'Testnet4 txid';
+    ['Status', 'Amount', 'Recipients', 'Time', txColLabel].forEach((label, idx) => {
       bhdr.appendChild(domEl('div', 'econ-tx-cell' + (idx === 1 || idx === 2 ? ' econ-tx-num' : ''), label));
     });
     blist.appendChild(bhdr);
@@ -3635,8 +3957,8 @@ function buildBtcPayoutCard(btc) {
       if (asNum(b.ts) !== null) tParts.push(ago(b.ts));
       brow.appendChild(domEl('div', 'econ-tx-cell muted small', tParts.join(' · ') || 'n/a', 'Time'));
 
-      const btxCell = domEl('div', 'econ-tx-cell', undefined, 'Testnet4 txid');
-      if (stInfo.paid) btxCell.appendChild(txLinkNode(b.txid, BTC_TESTNET4_TX));
+      const btxCell = domEl('div', 'econ-tx-cell', undefined, txColLabel);
+      if (stInfo.paid) btxCell.appendChild(txLinkNode(b.txid, mempoolBase));
       else btxCell.appendChild(domEl('span', 'mono muted', 'not broadcast'));
       brow.appendChild(btxCell);
       blist.appendChild(brow);
@@ -3691,7 +4013,6 @@ function buildCliTabNodes() {
 
   nodes.push(cards);
 
-  // Payout modes reference table
   const mPanel = domEl('div', 'econ-subpanel');
   mPanel.appendChild(domEl('h3', '', 'On-chain payout policy reference'));
   const tbl = domEl('table', 'modes-tbl');
@@ -3746,6 +4067,7 @@ function renderOnChainDrawer() {
     if (typeof cliBtn.setAttribute === 'function') cliBtn.setAttribute('aria-selected', ONCHAIN_TAB === 'cli' ? 'true' : 'false');
   }
 
+  const chain = DATA ? DATA.chain : 'test';
   const e = ECON;
   const allDrips = e && Array.isArray(e.recent_drips) ? e.recent_drips : [];
   const confirmedDrips = allDrips.filter((d) => d && (d.confirmed === true || d.status === 'confirmed')).slice(0, 8);
@@ -3779,15 +4101,15 @@ function renderOnChainDrawer() {
   const stk = e.staking && typeof e.staking === 'object' ? e.staking : null;
   const uptime = econUptimeSec(e);
   const upLabel = fmtUptimeLabel(uptime);
+  const full24h = hasFull24hHistory(e);
   const full7d = hasFull7dHistory(e);
 
-  // Meta strip
   const metaBar = domEl('div', 'econ-meta-bar');
   const metaLeft = domEl('div', 'rev-chips');
   if (stale) metaLeft.appendChild(domEl('span', 'badge b-warn', 'Stale feed'));
   if (upLabel) metaLeft.appendChild(domEl('span', 'badge', 'Tracking window: ' + upLabel));
   if (stk && asNum(stk.tseq_price_usd) !== null && priceOk) {
-    metaLeft.appendChild(domEl('span', 'badge', (DATA ? tickerOf(DATA.chain) : 'tSEQ') + ' ' + fmtPrice(stk.tseq_price_usd)));
+    metaLeft.appendChild(domEl('span', 'badge', tickerOf(chain) + ' ' + fmtPrice(stk.tseq_price_usd)));
   }
   metaBar.appendChild(metaLeft);
 
@@ -3814,7 +4136,7 @@ function renderOnChainDrawer() {
     dTop.appendChild(domEl('h3', '', 'Recent confirmed coinbase fee drips'));
     if (!priceOk) dTop.appendChild(domEl('span', 'badge', 'USD paused'));
     dripsPanel.appendChild(dTop);
-    dripsPanel.appendChild(buildDripsListNode(confirmedDrips, priceOk));
+    dripsPanel.appendChild(buildDripsListNode(confirmedDrips, priceOk, chain));
     kids.push(dripsPanel);
     setChildren(panel, kids);
     return;
@@ -3848,7 +4170,6 @@ function renderOnChainDrawer() {
         ? Object.values(pendingByAsset).reduce((acc, info) => acc + pendingRealUsd(info), 0)
         : asNum(pend.total_usd));
 
-    // Tracking & window summary
     const flowPanel = domEl('div', 'econ-subpanel');
     const fTop = domEl('div', 'econ-subpanel-top');
     fTop.appendChild(domEl('h3', '', 'Multi-asset block-fee drips & tracking window'));
@@ -3859,6 +4180,9 @@ function renderOnChainDrawer() {
     fTop.appendChild(fBadges);
     flowPanel.appendChild(fTop);
 
+    flowPanel.appendChild(domEl('p', 'econ-reconcile',
+      'Accrued fees are recorded as protocol activity happens, wait in the pending queue until each asset reaches its coinbase drip threshold, and then appear in paid out (confirmed drips).'));
+
     const fStats = domEl('div', 'econ-btc-stats');
     const addFlowStat = (k, v, sub) => {
       const box = domEl('div', 'econ-btc-stat');
@@ -3867,39 +4191,57 @@ function renderOnChainDrawer() {
       if (sub) box.appendChild(domEl('div', 'econ-metric-sub', sub));
       fStats.appendChild(box);
     };
-    addFlowStat('24h accrued run-rate APY', apyText(real.accrued_24h_run_rate), upLabel ? ('Tracking uptime: ' + upLabel) : 'Real fees only');
-    addFlowStat('24h distributed APY', apyText(real.distributed_24h),
-      full7d && asNum(real.distributed_7d) !== null ? ('7d distributed APY: ' + apyText(real.distributed_7d)) : 'Confirmed coinbase drips');
-    addFlowStat('Staked TVL', hasPositiveTvl ? fmtUsd(tvlNum) : 'n/a',
-      stk && asNum(stk.total_staked_tseq) !== null ? (fmtTseqUnits(stk.total_staked_tseq) + ' ' + (DATA ? tickerOf(DATA.chain) : 'tSEQ') + ' staked') : '');
-    addFlowStat('24h real accrued / dist', fmtUsd(acc24.real_total_usd) + ' / ' + fmtUsd(dist24.real_total_usd),
-      full7d && asNum(dist7d.real_total_usd) !== null ? ('7d real distributed: ' + fmtUsd(dist7d.real_total_usd)) : 'Accrued fees queue before dripping');
-    addFlowStat('Pending drip queue', fmtUsd(pendingRealTotal),
-      'Across ' + (assetKeys.length || FEE_ASSETS.length) + ' tracked block-fee assets');
+    const winTag = full24h ? '24h' : (upLabel || 'Window');
+    addFlowStat(
+      full24h ? '24h accrued run-rate APY' : 'Annualized fee run-rate APY',
+      apyText(real.accrued_24h_run_rate),
+      upLabel ? ('Tracking window: ' + upLabel) : 'Real fees only'
+    );
+    addFlowStat(
+      full24h ? '24h paid-out APY' : 'Paid-out APY (' + winTag + ')',
+      apyText(real.distributed_24h),
+      full7d && asNum(real.distributed_7d) !== null ? ('7d distributed APY: ' + apyText(real.distributed_7d)) : 'Confirmed coinbase drips'
+    );
+    addFlowStat(
+      'Staked TVL',
+      hasPositiveTvl ? fmtUsd(tvlNum) : 'n/a',
+      stk && asNum(stk.total_staked_tseq) !== null ? (fmtTseqUnits(stk.total_staked_tseq) + ' ' + tickerOf(chain) + ' staked') : ''
+    );
+    addFlowStat(
+      'Accrued / Paid out (' + winTag + ')',
+      fmtUsd(acc24.real_total_usd) + ' / ' + fmtUsd(dist24.real_total_usd),
+      full7d && asNum(dist7d.real_total_usd) !== null ? ('7d real distributed: ' + fmtUsd(dist7d.real_total_usd)) : 'Includes threshold-queued fees'
+    );
+    addFlowStat(
+      'Pending drip queue',
+      fmtUsd(pendingRealTotal),
+      'Across ' + (assetKeys.length || FEE_ASSETS.length) + ' tracked block-fee assets'
+    );
     flowPanel.appendChild(fStats);
 
     const assetsGrid = domEl('div', 'econ-assets');
     assetKeys.forEach((sym) => {
+      const dispSym = displayAssetSym(sym, chain);
       const pInfo = pendingByAsset[sym] || {};
       const dInfo = dist24ByAsset[sym] || {};
       const aInfo = acc24ByAsset[sym] || {};
       const tile = domEl('div', 'econ-asset');
       const atop = domEl('div', 'econ-asset-top');
-      atop.appendChild(domEl('span', 'econ-asset-sym', sym));
+      atop.appendChild(domEl('span', 'econ-asset-sym', dispSym));
       const st = dripStatusInfo(pInfo.drip_status);
       atop.appendChild(domEl('span', st.cls, st.text));
       tile.appendChild(atop);
 
       const r1 = domEl('div', 'econ-asset-row');
-      r1.appendChild(domEl('span', '', '24h dist'));
+      r1.appendChild(domEl('span', '', full24h ? '24h paid out' : 'Paid out'));
       r1.appendChild(domEl('span', 'econ-asset-val', fmtUsd(dInfo.usd ?? 0)));
       tile.appendChild(r1);
       if (asNum(dInfo.amount) !== null && dInfo.amount > 0) {
-        tile.appendChild(domEl('div', 'econ-asset-native', fmtAssetAmt(dInfo.amount) + ' ' + sym));
+        tile.appendChild(domEl('div', 'econ-asset-native', fmtAssetAmt(dInfo.amount) + ' ' + dispSym));
       }
 
       const r2 = domEl('div', 'econ-asset-row');
-      r2.appendChild(domEl('span', '', '24h accrued'));
+      r2.appendChild(domEl('span', '', full24h ? '24h accrued' : 'Accrued'));
       r2.appendChild(domEl('span', 'econ-asset-val', fmtUsd(aInfo.usd ?? 0)));
       tile.appendChild(r2);
 
@@ -3929,25 +4271,43 @@ function renderOnChainDrawer() {
     kids.push(flowPanel);
   }
 
-  if (btc) kids.push(buildBtcPayoutCard(btc));
+  if (btc) kids.push(buildBtcPayoutCard(btc, chain));
   setChildren(panel, kids);
 }
 
 // =========================================================================
-// Slide-Over Drawer: Connect Wallet, Delegate / Switch / Leave, Account, QR
+// Slide-Over Drawer: Connect Wallet, Delegate / Switch / Leave, Claim, Account, QR
 // =========================================================================
+function lockBodyScroll(lock) {
+  try {
+    if (typeof document !== 'undefined' && document.body && document.body.style) {
+      document.body.style.overflow = lock ? 'hidden' : '';
+    }
+  } catch (_e) {}
+}
+
 function openDrawer(mode) {
+  if (!DRAWER_MODE && typeof document !== 'undefined') {
+    PREV_FOCUS = document.activeElement || null;
+  }
   DRAWER_MODE = mode;
   DRAWER_MSG = null;
+  DRAWER_DONE = null;
   const bd = $('drawer-backdrop');
   if (bd) bd.hidden = false;
+  lockBodyScroll(true);
   renderDrawer();
+  const closeBtn = $('drawer-close');
+  if (closeBtn && typeof closeBtn.focus === 'function') {
+    try { closeBtn.focus(); } catch (_e) {}
+  }
 }
 
 function openDelegateDrawer(signer, action) {
   PENDING_POOL = signer;
   DRAWER_ACTION = action || 'delegate';
   DRAWER_MSG = null;
+  DRAWER_DONE = null;
   if (!WALLET_STATE.account) {
     openDrawer('connect');
   } else {
@@ -3955,12 +4315,30 @@ function openDelegateDrawer(signer, action) {
   }
 }
 
+function openClaimDrawer(signer) {
+  PENDING_POOL = signer;
+  DRAWER_ACTION = 'claim';
+  DRAWER_MSG = null;
+  DRAWER_DONE = null;
+  if (!WALLET_STATE.account) {
+    openDrawer('connect');
+  } else {
+    openDrawer('claim');
+  }
+}
+
 function closeDrawer() {
   DRAWER_MODE = null;
   DRAWER_MSG = null;
+  DRAWER_DONE = null;
   DRAWER_BUSY = false;
   const bd = $('drawer-backdrop');
   if (bd) bd.hidden = true;
+  lockBodyScroll(false);
+  if (PREV_FOCUS && typeof PREV_FOCUS.focus === 'function') {
+    try { PREV_FOCUS.focus(); } catch (_e) {}
+  }
+  PREV_FOCUS = null;
 }
 
 function buildQrSvgNode(qrObj) {
@@ -4049,14 +4427,28 @@ function buildConnectDrawerNodes(states) {
   }
 
   if (DRAWER_MSG) {
-    kids.push(domEl('div', 'drawer-msg ' + DRAWER_MSG.kind, DRAWER_MSG.text));
+    const msgEl = domEl('div', 'drawer-msg ' + DRAWER_MSG.kind);
+    msgEl.appendChild(domEl('span', '', DRAWER_MSG.text));
+    if (DRAWER_MSG.showWebWalletLink) {
+      const tabLink = domEl('button', 'btn btn-warn btn-xs', 'Switch to Web Wallet tab ↗');
+      tabLink.type = 'button';
+      tabLink.onclick = () => CONNECTORS.webwallet.open();
+      msgEl.appendChild(tabLink);
+    }
+    kids.push(msgEl);
   }
+
+  const extReady = states.some((s) => s.id === 'extension' && s.ok);
+  const localReady = states.some((s) => s.id === 'local' && s.ok);
+  const recommendId = extReady ? 'extension' : (localReady ? 'local' : 'webwallet');
 
   const list = domEl('div', 'conn-list');
   for (const { id, c, ok } of states) {
     const isAct = WALLET_STATE.account && WALLET_STATE.connectorId === id;
-    const opt = domEl('button', 'conn-opt' + (isAct ? ' active' : ''));
+    const isRec = !WALLET_STATE.account && id === recommendId;
+    const opt = domEl('button', 'conn-opt' + (isAct ? ' active' : isRec ? ' recommended' : ''));
     opt.type = 'button';
+    opt.disabled = DRAWER_BUSY;
     if (typeof opt.setAttribute === 'function') opt.setAttribute('data-connector', id);
 
     const left = domEl('div');
@@ -4067,23 +4459,36 @@ function buildConnectDrawerNodes(states) {
 
     const statusWord = isAct ? 'Connected'
       : ok ? (id === 'phone' ? 'Paired' : 'Ready')
-      : ({ extension: 'Not installed', webwallet: 'Opens tab', local: 'Not running', phone: 'Scan QR' })[id];
-    opt.appendChild(domEl('span', 'badge' + (isAct || ok ? ' b-ok' : ''), statusWord));
+      : (isRec && id === 'webwallet' ? 'Recommended' : ({ extension: 'Not installed', webwallet: 'Opens tab', local: 'Not running', phone: 'Scan QR' })[id]);
+    const badgeCls = isAct || ok ? 'badge b-ok' : (isRec ? 'badge b-warn' : 'badge');
+    opt.appendChild(domEl('span', badgeCls, statusWord));
 
     opt.onclick = async () => {
       if (DRAWER_BUSY) return;
       const isReady = ok || await c.available().catch(() => false);
       if (id === 'webwallet' && !isReady) {
+        DRAWER_BUSY = true;
         c.open();
-        DRAWER_MSG = { kind: 'info', text: 'Web Wallet opened in a new tab. Unlock it there and this page will connect automatically…' };
+        DRAWER_MSG = {
+          kind: 'info',
+          text: 'Web Wallet opened in a new tab. Unlock it there and this page will connect automatically…',
+          showWebWalletLink: true,
+        };
         renderDrawer();
         const t0 = Date.now();
-        while (DRAWER_MODE === 'connect' && Date.now() - t0 < 120000) {
+        while (DRAWER_MODE === 'connect' && DRAWER_BUSY && Date.now() - t0 < 120000) {
           const ready = await c.available().catch(() => false);
           if (ready) break;
           await new Promise((r) => setTimeout(r, 1500));
         }
-        if (DRAWER_MODE !== 'connect' || !c.present()) return;
+        if (DRAWER_MODE !== 'connect' || !c.present()) {
+          DRAWER_BUSY = false;
+          if (DRAWER_MODE === 'connect') {
+            DRAWER_MSG = { kind: 'info', text: 'Web Wallet did not respond yet. Unlock it in the other tab, then try again.', showWebWalletLink: true };
+            renderDrawer();
+          }
+          return;
+        }
       } else if (id === 'phone' && !isReady) {
         startPhonePairing();
         return;
@@ -4093,7 +4498,7 @@ function buildConnectDrawerNodes(states) {
         DRAWER_MSG = {
           kind: 'info',
           text: id === 'local'
-            ? 'Start sequentia-connect on this computer (port 7419), then click Sequentia Core Local again.'
+            ? 'Start sequentia-connect on this computer, then click Sequentia Core Local again.'
             : 'Install the Ambra browser extension, reload this page, and click Connect Wallet again.',
         };
         renderDrawer();
@@ -4101,7 +4506,11 @@ function buildConnectDrawerNodes(states) {
       }
 
       DRAWER_BUSY = true;
-      DRAWER_MSG = { kind: 'info', text: 'Approve the connection request in ' + c.label + '…' };
+      DRAWER_MSG = {
+        kind: 'info',
+        text: 'Approve the connection request in ' + c.label + '…',
+        showWebWalletLink: id === 'webwallet',
+      };
       renderDrawer();
       try {
         await connectVia(id);
@@ -4138,22 +4547,144 @@ function renderConnectDrawer(body) {
   }).catch(() => {});
 }
 
+function buildDoneDrawerNodes(done) {
+  const chain = DATA ? DATA.chain : 'test';
+  const box = domEl('div', 'drawer-done');
+  box.appendChild(domEl('h3', '', '✓ ' + done.title));
+  box.appendChild(domEl('p', '', done.text));
+  if (done.txid && isValidTxid(done.txid)) {
+    const txP = domEl('p', 'small');
+    txP.appendChild(document.createTextNode('Transaction: '));
+    txP.appendChild(txLinkNode(done.txid, explorerTxBase(chain)));
+    box.appendChild(txP);
+  }
+  const doneBtn = domEl('button', 'btn btn-primary', 'Done');
+  doneBtn.type = 'button';
+  doneBtn.onclick = () => closeDrawer();
+  return [box, doneBtn];
+}
+
+function renderClaimDrawer(body) {
+  if (DRAWER_DONE) {
+    setChildren(body, buildDoneDrawerNodes(DRAWER_DONE));
+    return;
+  }
+  const chain = DATA ? DATA.chain : 'test';
+  const pools = DATA && Array.isArray(DATA.pools) ? DATA.pools : [];
+  const pool = pools.find((p) => p.signer === PENDING_POOL) || null;
+  const mismatch = walletNetworkMismatch();
+  const kids = [];
+
+  if (pool) {
+    const pCard = domEl('div', 'drawer-section');
+    const hdr = domEl('div', 'pc-id-wrap');
+    const sig = domEl('div', 'pc-sigil');
+    sig.appendChild(buildSigilSvg(String(pool.signer || '')));
+    hdr.appendChild(sig);
+    const info = domEl('div', 'pc-title-block');
+    info.appendChild(domEl('div', 'pc-name', poolDisplayName(pool.signer, pool.declared)));
+    info.appendChild(domEl('div', 'pc-key', keyLabel(pool.signer)));
+    const bRow = domEl('div', 'pc-title-row');
+    bRow.appendChild(domEl('span', 'badge b-mode', modePlain(pool.policy_in_force)));
+    info.appendChild(bRow);
+    hdr.appendChild(info);
+    pCard.appendChild(hdr);
+    kids.push(pCard);
+  }
+
+  if (mismatch) {
+    const mBox = domEl('div', 'claim-guard danger');
+    mBox.appendChild(domEl('h3', '', 'Network mismatch'));
+    mBox.appendChild(domEl('p', '',
+      'Your wallet is on ' + mismatch.walletNet + ' while this board is on ' + mismatch.boardNet + '. Switch networks in your wallet before claiming.'));
+    kids.push(mBox);
+  }
+
+  const expBox = domEl('div', 'drawer-section');
+  expBox.appendChild(domEl('h3', '', 'Claim unclaimed pot rewards'));
+  expBox.appendChild(domEl('p', '',
+    'This triggers on-chain distribution of the pool pot to all delegators according to stake weight. You remain delegated to this pool after claiming.'));
+  if (pool && pool.pot && Object.keys(pool.pot).length) {
+    const decoded = decodePot(pool.pot, buildAssetLookup(ECON, chain), !!(ECON && ECON.price_status === 'ok'));
+    if (decoded.totalUsd !== null) {
+      expBox.appendChild(domEl('p', 'small', 'Estimated pool pot value: ~' + fmtUsd(decoded.totalUsd)));
+    }
+  }
+  kids.push(expBox);
+
+  if (DRAWER_MSG) {
+    const msgBox = domEl('div', 'drawer-msg ' + DRAWER_MSG.kind);
+    msgBox.appendChild(domEl('span', '', DRAWER_MSG.text));
+    kids.push(msgBox);
+  }
+
+  if (walletSupports('claimPoolRewards') && isValidPubkey(PENDING_POOL)) {
+    const btn = domEl('button', 'btn btn-primary', DRAWER_BUSY ? 'Waiting for wallet approval…' : 'Approve Claim in Wallet');
+    btn.type = 'button';
+    btn.disabled = DRAWER_BUSY || !!mismatch;
+    btn.onclick = async () => {
+      if (walletNetworkMismatch() || !isValidPubkey(PENDING_POOL)) return;
+      DRAWER_BUSY = true;
+      DRAWER_MSG = { kind: 'info', text: 'Approve claimPoolRewards in your wallet…' };
+      renderDrawer();
+      try {
+        const res = await walletRequest('claimPoolRewards', { signer: PENDING_POOL });
+        CLAIMED_SIGNERS.add(PENDING_POOL);
+        DRAWER_BUSY = false;
+        DRAWER_DONE = {
+          title: 'Pool Rewards Claimed',
+          text: 'Your pool pot claim transaction was submitted. You remain delegated to ' + poolDisplayName(PENDING_POOL, true) + '.',
+          txid: res && res.txid,
+        };
+        renderDrawer();
+        await refreshWalletDetails();
+      } catch (e) {
+        DRAWER_BUSY = false;
+        DRAWER_MSG = { kind: 'err', text: 'Could not claim rewards: ' + (e && e.message ? e.message : String(e)) };
+        renderDrawer();
+      }
+    };
+    kids.push(btn);
+  } else {
+    const fb = domEl('div', 'drawer-section');
+    fb.appendChild(domEl('h3', '', 'Claim in your wallet'));
+    fb.appendChild(domEl('p', '', 'Your connected wallet does not yet advertise claimPoolRewards. Open the Web Wallet or Sequentia Core to claim rewards from this pool pot.'));
+    fb.appendChild(makeLink('/wallet/', 'Open Web Wallet ↗', 'btn btn-primary', false));
+    kids.push(fb);
+  }
+
+  setChildren(body, kids);
+}
+
 function renderDelegateDrawer(body) {
-  const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
-  const main = DATA ? isMainnet(DATA.chain) : false;
+  if (DRAWER_DONE) {
+    setChildren(body, buildDoneDrawerNodes(DRAWER_DONE));
+    return;
+  }
+  const chain = DATA ? DATA.chain : 'test';
+  const ticker = tickerOf(chain);
+  const main = isMainnet(chain);
   const pools = DATA && Array.isArray(DATA.pools) ? DATA.pools : [];
   const pool = pools.find((p) => p.signer === PENDING_POOL) || null;
   const del = WALLET_STATE.delegation;
-  const currentSigner = del && del.signer ? String(del.signer) : null;
+  const currentSigner = activeDelegatedSigner();
   const currentPool = currentSigner ? pools.find((p) => p.signer === currentSigner) : null;
   const isLeaving = DRAWER_ACTION === 'leave' || (currentSigner && currentSigner === PENDING_POOL);
   const isSwitching = !isLeaving && currentSigner && currentSigner !== PENDING_POOL;
   const leavingSplit = !!(currentPool && currentPool.policy_in_force && currentPool.policy_in_force.mode === 'split' && (isLeaving || isSwitching));
+  const alreadyClaimed = !!(leavingSplit && currentSigner && CLAIMED_SIGNERS.has(currentSigner));
+  const mismatch = walletNetworkMismatch();
+  const selfDel = !isLeaving && isOwnSigner(PENDING_POOL);
 
-  const minStakeAtoms = DATA ? (asNum(DATA.min_stake) ?? 4000000000000) : 4000000000000;
-  const liquidAtoms = WALLET_STATE.tseqAtoms;
-  const delAtoms = del && asNum(del.amount_atoms) !== null ? asNum(del.amount_atoms) : 0;
-  const hasLowBalance = !currentSigner && liquidAtoms !== null && (liquidAtoms + delAtoms) < minStakeAtoms;
+  const staked = WALLET_STATE.stakedAtoms;
+  const liquid = WALLET_STATE.liquidAtoms;
+  const rec = WALLET_STATE.recordAtoms;
+  const needsBond = !isLeaving && staked !== null && staked === 0n;
+  const walletBlocksAction = !!(del && (
+    (isLeaving && del.canLeave === false) ||
+    (isSwitching && del.canMove === false) ||
+    (!isLeaving && !isSwitching && del.canJoin === false)
+  ));
 
   const kids = [];
 
@@ -4178,57 +4709,109 @@ function renderDelegateDrawer(body) {
     kids.push(pCard);
   }
 
-  // Smart Zero-State if < min_stake
-  if (hasLowBalance) {
-    const zBox = domEl('div', 'claim-guard');
-    zBox.appendChild(domEl('h3', '', 'Minimum stake required (' + seq(minStakeAtoms) + ' ' + ticker + ')'));
-    zBox.appendChild(domEl('p', '',
-      'Your wallet currently holds ' + seq(liquidAtoms) + ' ' + ticker + '. You need at least ' + seq(minStakeAtoms) + ' ' + ticker + ' to register and delegate stake on-chain.'));
+  // Network mismatch blocker
+  if (mismatch) {
+    const mBox = domEl('div', 'claim-guard danger');
+    mBox.appendChild(domEl('h3', '', 'Wallet network mismatch'));
+    mBox.appendChild(domEl('p', '',
+      'Your wallet is connected to ' + mismatch.walletNet + ', while this board is on ' + mismatch.boardNet + '. Switch networks in your wallet before approving any staking transaction.'));
+    kids.push(mBox);
+  }
+
+  // Self-delegation guard
+  if (selfDel) {
+    const sBox = domEl('div', 'claim-guard danger');
+    sBox.appendChild(domEl('h3', '', 'Cannot delegate to your own signer'));
+    sBox.appendChild(domEl('p', '', 'This pool key matches your wallet staker pubkey. Pick another public pool or continue solo staking.'));
+    kids.push(sBox);
+  }
+
+  // Pending delegation notice (state === 'waiting' || state === 'leaving')
+  if (del && (del.state === 'waiting' || del.state === 'leaving') && del.pendingNotice) {
+    const pBox = domEl('div', 'drawer-msg info');
+    pBox.appendChild(domEl('span', '', 'Pending wallet state (' + del.state + '): ' + del.pendingNotice));
+    kids.push(pBox);
+  }
+
+  // Pool-specific risk warnings (direct / !committee_ready)
+  if (!isLeaving && pool && pool.policy_in_force && pool.policy_in_force.mode === 'direct') {
+    const dWarn = domEl('div', 'claim-guard');
+    dWarn.appendChild(domEl('h3', '', 'Fixed address pool notice'));
+    dWarn.appendChild(domEl('p', '',
+      'Every block pays one operator-committed address. The chain stops silent redirects, but it does not enforce that the address shares rewards with you.'));
+    kids.push(dWarn);
+  }
+  if (!isLeaving && pool && !pool.committee_ready) {
+    const cWarn = domEl('div', 'claim-guard danger');
+    cWarn.appendChild(domEl('h3', '', 'Pool cannot certify blocks yet'));
+    cWarn.appendChild(domEl('p', '',
+      'This signer does not have an active committee key registered. Wait until it is committee-ready before delegating.'));
+    kids.push(cWarn);
+  }
+
+  // Bonded stake guidance when stakedAtoms === 0n
+  if (needsBond && !mismatch && !selfDel) {
+    const bBox = domEl('div', 'claim-guard');
+    bBox.appendChild(domEl('h3', '', 'Bond stake in your wallet first'));
+    bBox.appendChild(domEl('p', '',
+      'Your wallet has 0 bonded stake' + (liquid !== null ? (' (' + formatSeqAtoms(liquid) + ' ' + ticker + ' liquid)') : '') +
+      '. Register a staking output of any amount in your wallet Stake tab first; delegating attaches your bonded stake to a pool without moving your coins.'));
     const actRow = domEl('div', 'pos-actions');
-    if (!main) actRow.appendChild(makeLink('/faucet', 'Get Free tSEQ from Faucet ↗', 'btn btn-primary', false));
-    actRow.appendChild(makeLink('/dex/', 'Buy ' + ticker + ' on SeqDEX ↗', 'btn', false));
-    zBox.appendChild(actRow);
-    kids.push(zBox);
+    actRow.appendChild(makeLink('/wallet/', 'Open Web Wallet ↗', 'btn btn-primary', false));
+    if (liquid !== null && liquid === 0n && !main) {
+      actRow.appendChild(makeLink('/faucet', 'Get Free tSEQ ↗', 'btn', false));
+    }
+    bBox.appendChild(actRow);
+    kids.push(bBox);
   }
 
   // Critical Claim-Before-Leave Guard when leaving or switching away from Steady (split) pool
   if (leavingSplit) {
-    const guard = domEl('div', 'claim-guard');
-    guard.appendChild(domEl('h3', '', 'Claim your pool pot rewards first'));
-    guard.appendChild(domEl('p', '',
-      'You are ' + (isSwitching ? 'switching away from ' : 'leaving ') + poolDisplayName(currentSigner, true) +
-      ' (Steady payouts). Leaving forfeits any unclaimed balance remaining in the on-chain pot for your stake.'));
-    if (walletSupports('claimPoolRewards')) {
-      const claimBtn = domEl('button', 'btn btn-primary', DRAWER_BUSY ? 'Waiting for wallet…' : 'Claim Pool Rewards First');
-      claimBtn.type = 'button';
-      claimBtn.disabled = DRAWER_BUSY;
-      claimBtn.onclick = async () => {
-        DRAWER_BUSY = true;
-        DRAWER_MSG = { kind: 'info', text: 'Approve claimPoolRewards in your wallet…' };
-        renderDrawer();
-        try {
-          const res = await walletRequest('claimPoolRewards', { signer: currentSigner });
-          DRAWER_BUSY = false;
-          DRAWER_MSG = {
-            kind: 'ok',
-            text: 'Pool pot rewards claimed! You can now safely ' + (isSwitching ? 'switch pools.' : 'leave the pool.'),
-            txid: res && res.txid,
-          };
-          await refreshWalletDetails();
-        } catch (e) {
-          DRAWER_BUSY = false;
-          DRAWER_MSG = { kind: 'err', text: 'Could not claim rewards: ' + (e && e.message ? e.message : String(e)) };
-          renderDrawer();
-        }
-      };
-      guard.appendChild(claimBtn);
+    const guard = domEl('div', 'claim-guard' + (alreadyClaimed ? ' claimed' : ''));
+    if (alreadyClaimed) {
+      guard.appendChild(domEl('h3', '', '✓ Pool pot rewards claimed: safe to ' + (isSwitching ? 'switch' : 'leave')));
+      guard.appendChild(domEl('p', '',
+        'Your claim for ' + poolDisplayName(currentSigner, true) + ' succeeded. You can now proceed below.'));
     } else {
-      guard.appendChild(domEl('p', 'small', 'Trigger claimpoolrewards from your wallet before submitting the leave transaction.'));
+      guard.appendChild(domEl('h3', '', 'Claim your pool pot rewards first'));
+      guard.appendChild(domEl('p', '',
+        'You are ' + (isSwitching ? 'switching away from ' : 'leaving ') + poolDisplayName(currentSigner, true) +
+        ' (Steady payouts). Leaving forfeits any unclaimed balance remaining in the on-chain pot for your stake.'));
+      if (walletSupports('claimPoolRewards') && isValidPubkey(currentSigner)) {
+        const claimBtn = domEl('button', 'btn btn-primary', DRAWER_BUSY ? 'Waiting for wallet…' : 'Claim Pool Rewards First');
+        claimBtn.type = 'button';
+        claimBtn.disabled = DRAWER_BUSY || !!mismatch;
+        claimBtn.onclick = async () => {
+          if (walletNetworkMismatch() || !isValidPubkey(currentSigner)) return;
+          DRAWER_BUSY = true;
+          DRAWER_MSG = { kind: 'info', text: 'Approve claimPoolRewards in your wallet…' };
+          renderDrawer();
+          try {
+            const res = await walletRequest('claimPoolRewards', { signer: currentSigner });
+            CLAIMED_SIGNERS.add(currentSigner);
+            DRAWER_BUSY = false;
+            DRAWER_MSG = {
+              kind: 'ok',
+              text: 'Pool pot rewards claimed! You can now safely ' + (isSwitching ? 'switch pools.' : 'leave the pool.'),
+              txid: res && res.txid,
+            };
+            renderDrawer();
+            refreshWalletDetails();
+          } catch (e) {
+            DRAWER_BUSY = false;
+            DRAWER_MSG = { kind: 'err', text: 'Could not claim rewards: ' + (e && e.message ? e.message : String(e)) };
+            renderDrawer();
+          }
+        };
+        guard.appendChild(claimBtn);
+      } else {
+        guard.appendChild(domEl('p', 'small', 'Trigger claimpoolrewards from your wallet before submitting the leave transaction.'));
+      }
     }
     kids.push(guard);
   }
 
-  // Position & Yield preview
+  // Position & Yield preview (distinguishing Bonded stake vs Liquid balance vs Refundable record deposit)
   const sumCard = domEl('div', 'drawer-section');
   sumCard.appendChild(domEl('h3', '', 'Wallet & yield preview'));
   const addKv = (k, v) => {
@@ -4239,31 +4822,36 @@ function renderDelegateDrawer(body) {
   };
   const addr = WALLET_STATE.account && (WALLET_STATE.account.address || WALLET_STATE.account.pubkey || 'Connected');
   addKv('Connected wallet', shortAddress(addr));
-  if (liquidAtoms !== null) addKv('Liquid balance', seq(liquidAtoms) + ' ' + ticker);
-  addKv('Current delegation', currentSigner ? poolDisplayName(currentSigner, true) : 'Not delegated');
+  if (staked !== null) addKv('Bonded stake', formatSeqAtoms(staked) + ' ' + ticker);
+  if (liquid !== null) addKv('Liquid balance', formatSeqAtoms(liquid) + ' ' + ticker);
+  if (rec !== null && rec > 0n) addKv('Refundable record deposit', formatSeqAtoms(rec) + ' ' + ticker);
+  addKv('Current delegation', currentSigner
+    ? (poolDisplayName(currentSigner, true) + (del && del.state !== 'in-pool' ? ' (' + del.state + ')' : ''))
+    : 'Not delegated');
   if (!isLeaving && pool) {
     const net = poolNetApy(pool);
-    const previewTseq = (liquidAtoms !== null && liquidAtoms >= minStakeAtoms) ? (liquidAtoms / 1e8) : (delAtoms > 0 ? (delAtoms / 1e8) : 50000);
+    const previewTseq = (staked !== null && staked > 0n)
+      ? atomsToFloat(staked)
+      : ((liquid !== null && liquid > 0n) ? atomsToFloat(liquid) : 50000);
     const tseqPrice = ECON && ECON.price_status === 'ok' && ECON.staking ? asNum(ECON.staking.tseq_price_usd) : null;
-    if (net !== null) {
+    if (net !== null && previewTseq !== null) {
       addKv('Est. net APY', '~' + fmtApy(net) + ' (after ' + feeText(pool.policy_in_force) + ' fee)');
       const annTseq = previewTseq * (net / 100);
       const annUsd = tseqPrice ? annTseq * tseqPrice : null;
       addKv('Est. annual yield (' + fmtTseqUnits(previewTseq) + ' ' + ticker + ')',
-        '~' + fmtTseqUnits(annTseq) + ' ' + ticker + (annUsd !== null ? ' (~' + fmtUsd(annUsd) + ')' : ''));
+        '~' + fmtTseqUnits(annTseq) + ' ' + ticker + ' equiv.' + (annUsd !== null ? ' (~' + fmtUsd(annUsd) + ')' : ''));
     }
   }
   kids.push(sumCard);
 
-  // Non-custodial guarantees
+  // Non-custodial guarantees (including refundable record deposit explanation & dynamic notice window)
   const gCard = domEl('div', 'drawer-section');
   gCard.appendChild(domEl('h3', '', 'Non-custodial guarantees'));
   const ul = domEl('ul', 'guarantees');
-  const noticeStr = DATA ? intText(DATA.notice_blocks || 1440) : '1,440';
   [
-    'Your coins stay in your wallet; the pool never holds your principal.',
-    'You can leave or switch pools at any time without operator permission.',
-    'Pools must announce any fee or policy change ' + noticeStr + ' blocks (~24h) in advance.',
+    'Your bonded coins never move. A tiny refundable on-chain record deposit links your stake to the pool and returns (minus tx fee) when you leave.',
+    'Your wallet can stay offline after delegating (no 24/7 node needed), and you can leave or switch at any time.',
+    'Pools must announce any fee or policy change ' + noticeSpanText(DATA) + ' in advance.',
   ].forEach((txt) => {
     const li = domEl('li');
     li.appendChild(domEl('span', 'chk', '✓'));
@@ -4275,24 +4863,31 @@ function renderDelegateDrawer(body) {
 
   if (DRAWER_MSG) {
     const msgBox = domEl('div', 'drawer-msg ' + DRAWER_MSG.kind);
-    msgBox.appendChild(document.createTextNode(DRAWER_MSG.text));
+    const line = domEl('span');
+    line.appendChild(document.createTextNode(DRAWER_MSG.text));
     if (DRAWER_MSG.txid && isValidTxid(DRAWER_MSG.txid)) {
-      msgBox.appendChild(document.createTextNode(' Tx: '));
-      msgBox.appendChild(txLinkNode(DRAWER_MSG.txid, SEQ_EXPLORER_TX));
+      line.appendChild(document.createTextNode(' Tx: '));
+      line.appendChild(txLinkNode(DRAWER_MSG.txid, explorerTxBase(chain)));
     }
+    msgBox.appendChild(line);
     kids.push(msgBox);
   }
 
-  // Capability-gated action buttons
+  // Capability-gated action button with Claim-Before-Leave visual hierarchy
   const reqMethod = isLeaving ? 'undelegatePool' : 'delegateToPool';
-  if (walletSupports(reqMethod)) {
-    const actBtn = domEl('button', isLeaving ? 'btn btn-warn' : 'btn btn-primary',
-      DRAWER_BUSY
-        ? 'Waiting for wallet approval…'
-        : (isLeaving ? 'Approve Leave in Wallet' : (isSwitching ? 'Approve Switch in Wallet' : 'Approve in Wallet')));
+  const validTarget = isLeaving || isValidPubkey(PENDING_POOL);
+  if (walletSupports(reqMethod) && validTarget) {
+    const demoteForClaim = leavingSplit && !alreadyClaimed;
+    const btnCls = demoteForClaim ? 'btn btn-warn' : (isLeaving && !alreadyClaimed ? 'btn btn-warn' : 'btn btn-primary');
+    const btnLabel = DRAWER_BUSY
+      ? 'Waiting for wallet approval…'
+      : (isLeaving ? 'Approve Leave in Wallet' : (isSwitching ? 'Approve Switch in Wallet' : 'Approve in Wallet'));
+    const actBtn = domEl('button', btnCls, btnLabel);
     actBtn.type = 'button';
-    actBtn.disabled = DRAWER_BUSY || hasLowBalance;
+    actBtn.disabled = DRAWER_BUSY || !!mismatch || selfDel || needsBond || walletBlocksAction;
     actBtn.onclick = async () => {
+      if (walletNetworkMismatch() || selfDel || needsBond || walletBlocksAction) return;
+      if (!isLeaving && !isValidPubkey(PENDING_POOL)) return;
       DRAWER_BUSY = true;
       DRAWER_MSG = { kind: 'info', text: 'Review and sign the staking request in your wallet…' };
       renderDrawer();
@@ -4301,11 +4896,14 @@ function renderDelegateDrawer(body) {
           ? await walletRequest('undelegatePool', {})
           : await walletRequest('delegateToPool', { signer: PENDING_POOL });
         DRAWER_BUSY = false;
-        DRAWER_MSG = {
-          kind: 'ok',
-          text: isLeaving ? 'Delegation removed! Your stake weight returns once confirmed.' : 'Delegation submitted! Your coins stay in your wallet.',
+        DRAWER_DONE = {
+          title: isLeaving ? 'Delegation Removed' : (isSwitching ? 'Pool Switched' : 'Delegation Submitted'),
+          text: isLeaving
+            ? 'Your leave transaction was submitted. Your stake weight returns once confirmed, and your record deposit returns minus the transaction fee.'
+            : 'Your delegation to ' + poolDisplayName(PENDING_POOL, true) + ' was submitted. Your bonded coins never leave your wallet.',
           txid: res && res.txid,
         };
+        renderDrawer();
         await refreshWalletDetails();
       } catch (e) {
         DRAWER_BUSY = false;
@@ -4315,14 +4913,11 @@ function renderDelegateDrawer(body) {
     };
     kids.push(actBtn);
   } else {
-    // Graceful capability fallback: zero dead-ends
     const fb = domEl('div', 'drawer-section');
     fb.appendChild(domEl('h3', '', 'Complete in your wallet'));
     fb.appendChild(domEl('p', '',
       'Your connected wallet does not yet advertise ' + reqMethod + ' for 1-click delegation from this page. Copy the full pool key below and open the Web Wallet (More -> Stake) or Sequentia Core to finish.'));
-    if (PENDING_POOL) {
-      fb.appendChild(domEl('pre', 'mono', String(PENDING_POOL)));
-    }
+    if (PENDING_POOL) fb.appendChild(domEl('pre', 'mono', String(PENDING_POOL)));
     const row = domEl('div', 'pos-actions');
     row.style.marginTop = '10px';
     if (PENDING_POOL) {
@@ -4343,9 +4938,17 @@ function renderAccountDrawer(body) {
   const ticker = DATA ? tickerOf(DATA.chain) : 'tSEQ';
   const addr = WALLET_STATE.account && (WALLET_STATE.account.address || WALLET_STATE.account.pubkey || 'Connected');
   const connLabel = WALLET_STATE.connectorId && CONNECTORS[WALLET_STATE.connectorId] ? CONNECTORS[WALLET_STATE.connectorId].label : 'Wallet';
-  const delSigner = WALLET_STATE.delegation && WALLET_STATE.delegation.signer;
+  const delSigner = activeDelegatedSigner();
+  const mismatch = walletNetworkMismatch();
 
   const kids = [];
+  if (mismatch) {
+    const mBox = domEl('div', 'claim-guard danger');
+    mBox.appendChild(domEl('h3', '', 'Network mismatch'));
+    mBox.appendChild(domEl('p', '', 'Wallet is on ' + mismatch.walletNet + ', board is on ' + mismatch.boardNet + '.'));
+    kids.push(mBox);
+  }
+
   const box = domEl('div', 'drawer-section');
   box.appendChild(domEl('h3', '', 'Connected account'));
   const kv = (k, v) => {
@@ -4356,7 +4959,10 @@ function renderAccountDrawer(body) {
   };
   kv('Connector', connLabel);
   kv('Address', shortAddress(addr));
-  if (WALLET_STATE.tseqAtoms !== null) kv('Liquid balance', seq(WALLET_STATE.tseqAtoms) + ' ' + ticker);
+  if (WALLET_STATE.network) kv('Network', WALLET_STATE.network);
+  if (WALLET_STATE.stakedAtoms !== null) kv('Bonded stake', formatSeqAtoms(WALLET_STATE.stakedAtoms) + ' ' + ticker);
+  if (WALLET_STATE.liquidAtoms !== null) kv('Liquid balance', formatSeqAtoms(WALLET_STATE.liquidAtoms) + ' ' + ticker);
+  if (WALLET_STATE.recordAtoms !== null && WALLET_STATE.recordAtoms > 0n) kv('Record deposit', formatSeqAtoms(WALLET_STATE.recordAtoms) + ' ' + ticker);
   kv('Delegation', delSigner ? poolDisplayName(delSigner, true) : 'Not delegated');
   kv('1-click delegation', walletSupports('delegateToPool') ? 'Supported' : 'Use Web Wallet / Core');
   kids.push(box);
@@ -4388,8 +4994,12 @@ function renderDrawer() {
   if (DRAWER_MODE === 'connect') {
     if (titleEl) titleEl.textContent = 'Connect Wallet';
     renderConnectDrawer(body);
+  } else if (DRAWER_MODE === 'claim') {
+    if (titleEl) titleEl.textContent = 'Claim Pool Rewards';
+    renderClaimDrawer(body);
   } else if (DRAWER_MODE === 'delegate') {
-    const isLeave = DRAWER_ACTION === 'leave' || (WALLET_STATE.delegation && WALLET_STATE.delegation.signer === PENDING_POOL);
+    const currentSigner = activeDelegatedSigner();
+    const isLeave = DRAWER_ACTION === 'leave' || (currentSigner && currentSigner === PENDING_POOL);
     if (titleEl) titleEl.textContent = isLeave ? 'Leave Staking Pool' : 'Delegate to Pool';
     renderDelegateDrawer(body);
   } else if (DRAWER_MODE === 'account') {
@@ -4523,7 +5133,6 @@ function wireUi() {
     });
   }
 
-  // Deep-link #on-chain or persisted toggle state
   const hashIsOnChain = typeof location !== 'undefined' && location && location.hash === '#on-chain';
   if (hashIsOnChain || STORE.get(ONCHAIN_OPEN_KEY) === '1') {
     setOnChainOpen(true);
