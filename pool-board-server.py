@@ -98,11 +98,14 @@ FLIGHT_WAIT = 25.0
 #: request and short enough that it cannot sit there.
 HANDLER_TIMEOUT = 10
 
-#: The page is one inline document. Nothing else may frame it, and the browser
-#: may not treat the response as a script or a style from another origin.
+#: The page is one inline document. Nothing else may frame it. Same-origin
+#: vendor modules load on demand for mobile wallet pairing; connect-src allows
+#: the local sequentia-connect loopback daemon and Nostr Connect pairing relays.
 HTML_CSP = (
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-    "img-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+    "default-src 'none'; base-uri 'none'; form-action 'none'; "
+    "script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "img-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* "
+    "wss://relay.primal.net wss://relay.damus.io; frame-ancestors 'none'"
 )
 
 
