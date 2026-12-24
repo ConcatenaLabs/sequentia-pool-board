@@ -404,7 +404,7 @@ function bootPage(poolPayload, econPayload, opts = {}) {
     script + '\nreturn {' +
     'load, loadEconomics, renderPoolsAndHero, renderRewardsStudio, renderOnChainDrawer, renderDrawer,' +
     'openDrawer, openDelegateDrawer, openClaimDrawer, closeDrawer, connectVia, disconnectWallet, setOnChainOpen,' +
-    'isValidTxid, isValidPubkey, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale,' +
+    'isValidTxid, isValidPubkey, shortTxid, normalizeNetwork, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale,' +
     'keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, feeValue, policyLine, ago, blocksSpan, production, fmtExpected,' +
     'parseAtomsBigInt, formatSeqAtoms, normalizeDelegationState,' +
     'buildSigilSvg, buildAssetLookup, decodePot, computeCalcEstimate, hasFull7dHistory, poolNetApy,' +
@@ -553,10 +553,18 @@ if (stoppedPools.length) {
   api.setOpenPool(null);
 }
 
-// Pubkey & BigInt atom validation helpers
+// Pubkey, txid, network normalization & BigInt atom validation helpers
 check(api.isValidPubkey('02' + 'ab'.repeat(32)) && api.isValidPubkey('03' + 'CD'.repeat(32)), 'isValidPubkey accepts 66-hex compressed pubkey');
 check(!api.isValidPubkey('04' + 'ab'.repeat(32)) && !api.isValidPubkey('02' + 'ab'.repeat(31)) && !api.isValidPubkey('"; rm -rf /'),
   'isValidPubkey rejects invalid/non-compressed/malicious strings');
+check(api.shortTxid('a1b2c3d4e5f6' + '00'.repeat(20) + '112233445566') === 'a1b2c3…445566',
+  'shortTxid uses compact 6...6 format to prevent mobile double ellipsis');
+check(api.normalizeNetwork('sequentia-testnet') === 'testnet' && api.normalizeNetwork('test') === 'testnet'
+  && api.normalizeNetwork('regtest') === 'testnet' && api.normalizeNetwork('signet') === 'testnet',
+  'normalizeNetwork maps sequentia-testnet and test variants to testnet');
+check(api.normalizeNetwork('sequentia') === 'mainnet' && api.normalizeNetwork('sequentia-mainnet') === 'mainnet'
+  && api.normalizeNetwork('main') === 'mainnet' && api.normalizeNetwork('mainnet') === 'mainnet',
+  'normalizeNetwork maps sequentia and sequentia-mainnet to mainnet');
 check(api.parseAtomsBigInt('5000000000000') === 5000000000000n, 'parseAtomsBigInt parses decimal string atoms');
 check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats decimal string atoms accurately');
 
@@ -666,9 +674,9 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
             methods: ['connect', 'getAccounts', 'getNetwork', 'getBalances', 'getDelegationState', 'delegateToPool', 'undelegatePool', 'claimPoolRewards'],
           };
         }
-        if (method === 'connect') return { address: 'tb1qstaker1234567890abcdef', network: 'test' };
-        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qstaker1234567890abcdef', network: 'test' }] };
-        if (method === 'getNetwork') return { network: 'test' };
+        if (method === 'connect') return { address: 'tb1qstaker1234567890abcdef', network: 'sequentia-testnet' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qstaker1234567890abcdef', network: 'sequentia-testnet' }] };
+        if (method === 'getNetwork') return { network: 'sequentia-testnet' };
         if (method === 'getDelegationState') return currentDelState;
         if (method === 'claimPoolRewards') return { txid: 'cc'.repeat(32) };
         if (method === 'delegateToPool') {
@@ -691,7 +699,9 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
   check(capEnv.ls.keys().every((k) => k.startsWith('seqpools_')),
     'all localStorage keys are strictly namespaced with seqpools_');
 
-  // Verify real schema parsed: Bonded stake 5,000 tSEQ, Liquid 120 tSEQ, Refundable record deposit
+  // Verify real schema parsed: header pill says bonded, Bonded stake 5,000 tSEQ, Liquid 120 tSEQ, Refundable record deposit
+  check(capEnv.n['btn-wallet'].textContent.includes('5,000 tSEQ bonded') && !capEnv.n['btn-wallet'].textContent.includes('Wrong network'),
+    'sequentia-testnet wallet passes testnet network check and labels bonded stake in header pill');
   const posText = capEnv.n['position-bar'].textContent;
   check(posText.includes('Bonded stake: 5,000 tSEQ') && posText.includes('Liquid balance: 120 tSEQ') && posText.includes('Refundable record deposit'),
     'position bar renders Bonded stake, Liquid balance, and Refundable record deposit from real wallet schema');
@@ -710,8 +720,9 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
   capEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
   const swBody = capEnv.n['drawer-body'];
   check(swBody.textContent.includes('Bonded stake') && swBody.textContent.includes('5,000 tSEQ')
-    && swBody.textContent.includes('tSEQ equiv.') && swBody.textContent.includes('refundable on-chain record deposit'),
-    'Delegate drawer shows Bonded stake, equiv. yield, and refundable record deposit explanation');
+    && swBody.textContent.includes('tSEQ equiv.') && swBody.textContent.includes('refundable on-chain record deposit')
+    && swBody.textContent.includes('1,440 blocks (~24h) in advance'),
+    'Delegate drawer shows Bonded stake, equiv. yield, refundable record deposit, and plural blocks guarantee');
   const claimFirstBtn = findNodes(swBody, (x) => x.tagName === 'BUTTON' && x.textContent === 'Claim Pool Rewards First')[0];
   const switchBtnBefore = findNodes(swBody, (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve Switch in Wallet')[0];
   check(claimFirstBtn && claimFirstBtn.className.includes('btn-primary'),
@@ -719,10 +730,10 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
   check(switchBtnBefore && !switchBtnBefore.className.includes('btn-primary') && switchBtnBefore.disabled === false,
     'Approve Switch in Wallet is demoted before claiming and NOT blocked by false 40,000 tSEQ delegator minimum');
 
-  // Click Claim Pool Rewards First -> flips to green confirmation & promotes Approve Switch to btn-primary!
+  // Click Claim Pool Rewards First -> honest post-claim wording & promotes Approve Switch to btn-primary!
   await claimFirstBtn.onclick();
-  check(capEnv.n['drawer-body'].textContent.includes('Pool pot rewards claimed: safe to switch'),
-    'after claiming, warning flips to green claimed confirmation');
+  check(capEnv.n['drawer-body'].textContent.includes('Claim submitted. Eligible pot rewards have been claimed; any rewards still inside coinbase maturity remain in the pot.'),
+    'after claiming, green confirmation uses honest coinbase-maturity wording');
   const switchBtnAfter = findNodes(capEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve Switch in Wallet')[0];
   check(switchBtnAfter && switchBtnAfter.className.includes('btn-primary'),
     'after claiming, Approve Switch in Wallet is promoted to primary CTA');
@@ -736,9 +747,17 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
     'successful delegation ends on clean Done state instead of flipping to Approve Leave in Wallet');
   capEnv.api.closeDrawer();
 
-  // Verify waiting state surfaces pendingNotice in position bar
-  check(capEnv.n['position-bar'].textContent.includes('Waiting to activate') && capEnv.n['position-bar'].textContent.includes('Waiting for 1 confirmation'),
-    'waiting delegation state surfaces pendingNotice clearly');
+  // Leave Done copy clarifies coins stay staked and record deposit returns
+  capEnv.api.openDelegateDrawer(lotterySigner, 'leave');
+  const leaveApproveBtn = findNodes(capEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve Leave in Wallet')[0];
+  await leaveApproveBtn.onclick();
+  check(capEnv.n['drawer-body'].textContent.includes('Your tSEQ stays staked. Your delegation record deposit returns to your wallet once confirmed.'),
+    'Leave Done copy clarifies tSEQ stays staked and record deposit returns');
+  capEnv.api.closeDrawer();
+
+  // Verify waiting/leaving state surfaces pendingNotice in position bar
+  check(capEnv.n['position-bar'].textContent.includes('Leaving pool') && capEnv.n['position-bar'].textContent.includes('Leaving pool on next block'),
+    'leaving delegation state surfaces pendingNotice clearly');
 
   // Verify direct pool risk warning in drawer
   capEnv.api.openDelegateDrawer(directSigner, 'delegate');
@@ -755,9 +774,9 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
       on: () => {},
       async request({ method }) {
         if (method === 'getCapabilities') return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getNetwork', 'getDelegationState', 'delegateToPool'] };
-        if (method === 'connect') return { address: 'tb1qselfsigner1234', network: 'test' };
-        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qselfsigner1234', network: 'test' }] };
-        if (method === 'getNetwork') return { network: 'test' };
+        if (method === 'connect') return { address: 'tb1qselfsigner1234', network: 'sequentia-testnet' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qselfsigner1234', network: 'sequentia-testnet' }] };
+        if (method === 'getNetwork') return { network: 'sequentia-testnet' };
         if (method === 'getDelegationState') {
           return {
             stakerPubkey: lotterySigner, // matches pool 1!
@@ -791,7 +810,7 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
   check(selfEnv.n['drawer-body'].textContent.includes('Bond stake in your wallet first') && zeroBondApprove && zeroBondApprove.disabled === true,
     'drawer with stakedAtoms === 0 guides user to bond stake first and disables blind Approve click');
 
-  // Case D: Wallet Network Mismatch Guard (mainnet wallet on testnet board -> refuses to invoke delegateToPool!)
+  // Case D: Wallet Network Mismatch Guard (both directions: mainnet wallet on testnet board AND testnet wallet on mainnet board!)
   let mismatchInvoked = false;
   const misWin = {
     addEventListener: () => {},
@@ -801,9 +820,9 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
       on: () => {},
       async request({ method }) {
         if (method === 'getCapabilities') return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getNetwork', 'getDelegationState', 'delegateToPool'] };
-        if (method === 'connect') return { address: 'sq1qmainnetaddr123', network: 'sequentia' };
-        if (method === 'getAccounts') return { accounts: [{ address: 'sq1qmainnetaddr123', network: 'sequentia' }] };
-        if (method === 'getNetwork') return { network: 'sequentia' };
+        if (method === 'connect') return { address: 'sq1qmainnetaddr123', network: 'sequentia-mainnet' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'sq1qmainnetaddr123', network: 'sequentia-mainnet' }] };
+        if (method === 'getNetwork') return { network: 'sequentia-mainnet' };
         if (method === 'getDelegationState') {
           return {
             stakerPubkey: userStakerPubkey, state: 'none', poolSigner: null, recordAtoms: '0',
@@ -820,12 +839,101 @@ check(api.formatSeqAtoms('500000000000') === '5,000', 'formatSeqAtoms formats de
   await Promise.all([misEnv.api.load(), misEnv.api.loadEconomics()]);
   await misEnv.api.connectVia('extension');
   check(misEnv.n['position-bar'].textContent.includes('Wallet network mismatch'),
-    'mainnet wallet on testnet board displays Wallet network mismatch banner');
+    'sequentia-mainnet wallet on testnet board displays Wallet network mismatch banner');
   misEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
   const misBtn = findNodes(misEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve in Wallet')[0];
   check(misBtn && misBtn.disabled === true, 'network mismatch disables Approve in Wallet button');
   if (misBtn) await misBtn.onclick();
   check(!mismatchInvoked, 'network mismatch handler refuses to invoke delegateToPool');
+
+  // sequentia-mainnet wallet on mainnet board passes cleanly; sequentia-testnet on mainnet mismatches!
+  const mainMatchEnv = bootPage({ ...FIXTURE, chain: 'sequentia' }, ECONOMICS_FIXTURE, { mockWin: misWin });
+  await Promise.all([mainMatchEnv.api.load(), mainMatchEnv.api.loadEconomics()]);
+  await mainMatchEnv.api.connectVia('extension');
+  check(!mainMatchEnv.n['position-bar'].textContent.includes('Wallet network mismatch'),
+    'sequentia-mainnet wallet passes cleanly on mainnet board');
+
+  const testOnMainEnv = bootPage({ ...FIXTURE, chain: 'sequentia' }, ECONOMICS_FIXTURE, { mockWin: selfWin });
+  await Promise.all([testOnMainEnv.api.load(), testOnMainEnv.api.loadEconomics()]);
+  await testOnMainEnv.api.connectVia('extension');
+  check(testOnMainEnv.n['position-bar'].textContent.includes('Wallet network mismatch'),
+    'sequentia-testnet wallet triggers network mismatch on mainnet board');
+
+  // Case F: Extension WITHOUT claimPoolRewards (graceful fallback), unknown state, waiting w/ poolSigner: null, none w/ pendingNotice, & DRAWER_REQ_ID guard
+  let resolveSlowDelegate;
+  let extState = {
+    stakerPubkey: userStakerPubkey,
+    state: 'in-pool',
+    poolSigner: splitSigner,
+    recordAtoms: '50000',
+    stakedAtoms: '5000000000000',
+    liquidTseqAtoms: '100000000000',
+    canJoin: false,
+    canMove: true,
+    canLeave: true,
+    pendingNotice: null,
+  };
+  const noClaimWin = {
+    addEventListener: () => {},
+    open: () => null,
+    sequentia: {
+      isSequentia: true,
+      on: () => {},
+      async request({ method }) {
+        if (method === 'getCapabilities') {
+          return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getNetwork', 'getDelegationState', 'delegateToPool', 'undelegatePool'] };
+        }
+        if (method === 'connect') return { address: 'tb1qnoclaim1234', network: 'sequentia-testnet' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qnoclaim1234', network: 'sequentia-testnet' }] };
+        if (method === 'getNetwork') return { network: 'sequentia-testnet' };
+        if (method === 'getDelegationState') return extState;
+        if (method === 'delegateToPool') {
+          return await new Promise((res) => { resolveSlowDelegate = () => res({ txid: 'bb'.repeat(32) }); });
+        }
+        return {};
+      },
+    },
+  };
+  const ncEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: noClaimWin });
+  await Promise.all([ncEnv.api.load(), ncEnv.api.loadEconomics()]);
+  await ncEnv.api.connectVia('extension');
+  check(findNodes(ncEnv.n['position-bar'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Claim Pool Rewards').length === 0,
+    'extension without claimPoolRewards omits Claim button in position bar');
+  ncEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
+  check(ncEnv.n['drawer-body'].textContent.includes('Trigger claimpoolrewards from your wallet')
+    && !ncEnv.n['drawer-body'].textContent.includes('Claim Pool Rewards First'),
+    'extension without claimPoolRewards shows graceful claimpoolrewards guidance in guard');
+
+  // DRAWER_REQ_ID guard: start slow delegate on lotterySigner, switch drawer to directSigner mid-flight, resolve slow call -> must NOT overwrite directSigner drawer with Done!
+  const slowBtn = findNodes(ncEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent === 'Approve Switch in Wallet')[0];
+  const slowPromise = slowBtn.onclick();
+  await new Promise((r) => setTimeout(r, 0));
+  ncEnv.api.openDelegateDrawer(directSigner, 'delegate');
+  resolveSlowDelegate();
+  await slowPromise;
+  check(ncEnv.api.getState().DRAWER_DONE === null && ncEnv.n['drawer-body'].textContent.includes('Fixed address pool notice'),
+    'DRAWER_REQ_ID prevents late resolution from overwriting newly opened drawer for another pool');
+  ncEnv.api.closeDrawer();
+
+  // state === 'unknown' must NEVER say "Bond stake in your wallet first / 0 tSEQ bonded"
+  extState = { stakerPubkey: null, state: 'unknown', poolSigner: null, recordAtoms: null, stakedAtoms: '0', liquidTseqAtoms: null, pendingNotice: 'Wallet indexer syncing' };
+  await ncEnv.api.connectVia('extension');
+  check(ncEnv.n['position-bar'].textContent.includes('Could not read delegation status from wallet')
+    && !ncEnv.n['position-bar'].textContent.includes('Bond stake in your wallet first'),
+    'state=unknown shows Could not read delegation status (never 0 bonded stake)');
+
+  // state === 'waiting' with poolSigner === null shows Pending delegation (never Not delegated)
+  extState = { stakerPubkey: userStakerPubkey, state: 'waiting', poolSigner: null, recordAtoms: '50000', stakedAtoms: '5000000000000', liquidTseqAtoms: '100000000000', pendingNotice: 'Awaiting first join confirmation' };
+  await ncEnv.api.connectVia('extension');
+  check(ncEnv.n['position-bar'].textContent.includes('Pending delegation') && ncEnv.n['position-bar'].textContent.includes('Awaiting first join confirmation')
+    && !ncEnv.n['position-bar'].textContent.includes('Ready to delegate'),
+    'state=waiting with poolSigner=null shows Pending delegation and pendingNotice');
+
+  // state === 'none' with pendingNotice still surfaces notice!
+  extState = { stakerPubkey: userStakerPubkey, state: 'none', poolSigner: null, recordAtoms: '0', stakedAtoms: '5000000000000', liquidTseqAtoms: '100000000000', pendingNotice: 'Previous leave confirmed; you can rejoin anytime.' };
+  await ncEnv.api.connectVia('extension');
+  check(ncEnv.n['position-bar'].textContent.includes('Previous leave confirmed; you can rejoin anytime.'),
+    'state=none surfaces pendingNotice in position bar');
 
   // Case E: Disconnect event refreshes open drawer & listener deduplication
   const discHandlers = listeners.get('disconnect') || [];

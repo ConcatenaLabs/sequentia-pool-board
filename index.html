@@ -1362,7 +1362,9 @@ let DRAWER_ACTION = 'delegate'; // 'delegate' | 'leave' | 'claim'
 let DRAWER_MSG = null; // { kind: 'info'|'ok'|'err', text: string, txid?: string, showWebWalletLink?: boolean }
 let DRAWER_DONE = null; // { title: string, text: string, txid?: string }
 let DRAWER_BUSY = false;
+let DRAWER_REQ_ID = 0;
 let PREV_FOCUS = null;
+let walletRefreshTicks = 0;
 const CLAIMED_SIGNERS = new Set();
 
 function emptyWalletState() {
@@ -1432,7 +1434,7 @@ function isValidPubkey(v) {
 }
 
 function shortTxid(txid) {
-  return txid.slice(0, 8) + '…' + txid.slice(-8);
+  return txid.slice(0, 6) + '…' + txid.slice(-6);
 }
 
 function explorerTxBase(chain) {
@@ -1637,6 +1639,12 @@ function noticeSpanText(d) {
   const blocks = d ? (asNum(d.notice_blocks) ?? 1440) : 1440;
   const secs = d ? (asNum(d.block_seconds) ?? 60) : 60;
   return intText(blocks) + '-block (' + shortBlocksSpan(blocks, secs) + ')';
+}
+
+function noticeBlocksPhrase(d) {
+  const blocks = d ? (asNum(d.notice_blocks) ?? 1440) : 1440;
+  const secs = d ? (asNum(d.block_seconds) ?? 60) : 60;
+  return intText(blocks) + ' blocks (' + shortBlocksSpan(blocks, secs) + ')';
 }
 
 function tenureText(height, activation, blockSeconds) {
@@ -2125,9 +2133,25 @@ function makeWebWalletConnector(win) {
 function makeLocalConnector(url) {
   let session = STORE.get(LOCAL_SESSION_KEY);
   const handlers = new Map();
-  let polling = false;
   let pollToken = 0;
+  let pollAbort = null;
   let lastProbe = { at: 0, ok: false };
+
+  function stopPoll() {
+    pollToken += 1;
+    if (pollAbort) {
+      try { pollAbort.abort(); } catch (_e) {}
+      pollAbort = null;
+    }
+  }
+
+  function startPoll() {
+    if (!handlers.size || !session) return;
+    stopPoll();
+    const myToken = pollToken;
+    const mySession = session;
+    runPoll(myToken, mySession);
+  }
 
   async function post(method, params) {
     let r;
@@ -2144,22 +2168,28 @@ function makeLocalConnector(url) {
     try { j = await r.json(); } catch (_e) {}
     if (!j) throw new Error('Sequentia Core on this computer gave an unreadable response (HTTP ' + r.status + ')');
     if (j.error) {
-      if (j.code === 'no_session') { session = null; STORE.del(LOCAL_SESSION_KEY); }
+      if (j.code === 'no_session') {
+        stopPoll();
+        session = null;
+        STORE.del(LOCAL_SESSION_KEY);
+      }
       throw new Error(j.error);
     }
     return j.result;
   }
 
-  async function poll(myToken) {
-    if (polling) return;
-    polling = true;
+  async function runPoll(myToken, mySession) {
     let after = 0;
     let firstBatch = true;
     let backoffMs = 2000;
-    while (handlers.size && myToken === pollToken && session) {
+    while (handlers.size && myToken === pollToken && session === mySession) {
       const started = Date.now();
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      pollAbort = ctrl;
       try {
-        const r = await fetch(url + '/v1/events?after=' + after, { headers: session ? { 'x-sequentia-session': session } : {} });
+        const opts = { headers: { 'x-sequentia-session': mySession } };
+        if (ctrl) opts.signal = ctrl.signal;
+        const r = await fetch(url + '/v1/events?after=' + after, opts);
         if (myToken !== pollToken) break;
         if (!r.ok) {
           if (r.status === 401 || r.status === 403) {
@@ -2170,6 +2200,7 @@ function makeLocalConnector(url) {
           throw new Error('HTTP ' + r.status);
         }
         const j = await r.json();
+        if (myToken !== pollToken) break;
         const evs = Array.isArray(j && j.events) ? j.events : [];
         for (const ev of evs) {
           // Advance past buffered stale disconnect events on initial catch-up.
@@ -2189,9 +2220,10 @@ function makeLocalConnector(url) {
         if (myToken !== pollToken) break;
         await new Promise((res) => setTimeout(res, backoffMs));
         backoffMs = Math.min(30000, backoffMs * 2);
+      } finally {
+        if (pollAbort === ctrl) pollAbort = null;
       }
     }
-    polling = false;
   }
 
   return {
@@ -2217,7 +2249,7 @@ function makeLocalConnector(url) {
       if (method === 'connect' && res && res.session) {
         session = res.session;
         STORE.set(LOCAL_SESSION_KEY, session);
-        if (handlers.size && !polling) poll(++pollToken);
+        if (handlers.size) startPoll();
         const out = Object.assign({}, res);
         delete out.session;
         return out;
@@ -2227,11 +2259,11 @@ function makeLocalConnector(url) {
     on(event, fn) {
       if (!handlers.has(event)) handlers.set(event, new Set());
       handlers.get(event).add(fn);
-      if (session && !polling) poll(++pollToken);
+      if (session && !pollAbort) startPoll();
       return true;
     },
     forget() {
-      pollToken += 1;
+      stopPoll();
       session = null;
       STORE.del(LOCAL_SESSION_KEY);
     },
@@ -2429,18 +2461,19 @@ function walletSupports(method) {
   return !!(caps && Array.isArray(caps.methods) && caps.methods.includes(method));
 }
 
-// Network classification & mismatch check (mainnet vs testnet)
-function normalizeNetKind(net) {
+// Network classification & mismatch check (mainnet vs testnet).
+// Real wallet providers report 'sequentia-testnet' on testnet and 'sequentia' / 'sequentia-mainnet' on mainnet.
+function normalizeNetwork(net) {
   if (typeof net !== 'string' || !net.trim()) return null;
   const s = net.trim().toLowerCase();
-  if (s === 'sequentia' || s === 'main' || s === 'mainnet') return 'mainnet';
-  if (s === 'test' || s === 'testnet' || s === 'testnet3' || s === 'testnet4' || s === 'regtest' || s === 'signet') return 'testnet';
+  if (s === 'sequentia-testnet' || s.includes('testnet') || s === 'test' || s === 'regtest' || s === 'signet') return 'testnet';
+  if (s === 'sequentia' || s === 'sequentia-mainnet' || s === 'main' || s === 'mainnet') return 'mainnet';
   return s;
 }
 
 function walletNetworkMismatch() {
   if (!WALLET_STATE.account || !DATA || !DATA.chain) return null;
-  const wKind = normalizeNetKind(WALLET_STATE.network);
+  const wKind = normalizeNetwork(WALLET_STATE.network);
   if (!wKind) return null;
   const bKind = isMainnet(DATA.chain) ? 'mainnet' : 'testnet';
   if (wKind !== bKind) {
@@ -2711,22 +2744,30 @@ function renderWalletChrome() {
         domEl('span', 'wp-dot'),
         domEl('span', 'wp-addr', shortAddress(addr)),
       ];
-      const pillAtoms = WALLET_STATE.stakedAtoms !== null && WALLET_STATE.stakedAtoms > 0n
-        ? WALLET_STATE.stakedAtoms
-        : WALLET_STATE.liquidAtoms;
+      const hasBonded = WALLET_STATE.stakedAtoms !== null && WALLET_STATE.stakedAtoms > 0n;
+      const pillAtoms = hasBonded ? WALLET_STATE.stakedAtoms : WALLET_STATE.liquidAtoms;
       if (pillAtoms !== null) {
         kids.push(domEl('span', 'wp-sep', '·'));
-        kids.push(domEl('span', 'wp-bal', formatSeqAtoms(pillAtoms) + ' ' + ticker));
+        kids.push(domEl('span', 'wp-bal', formatSeqAtoms(pillAtoms) + ' ' + ticker + (hasBonded ? ' bonded' : '')));
       }
       let delBadgeCls = 'wp-del';
       let delBadgeTxt = 'Not delegated';
       if (mismatch) {
         delBadgeCls = 'wp-del bad';
         delBadgeTxt = 'Wrong network';
+      } else if (del && del.state === 'unknown') {
+        delBadgeCls = 'wp-del warn';
+        delBadgeTxt = 'Status unavailable';
       } else if (delSigner) {
         const st = del ? del.state : 'in-pool';
         delBadgeCls = st === 'in-pool' ? 'wp-del active' : 'wp-del warn';
         delBadgeTxt = (st === 'waiting' ? 'Pending: ' : st === 'leaving' ? 'Leaving: ' : 'Delegated: ') + 'Pool ' + delSigner.slice(0, 8);
+      } else if (del && del.state === 'waiting') {
+        delBadgeCls = 'wp-del warn';
+        delBadgeTxt = 'Pending delegation';
+      } else if (del && del.state === 'leaving') {
+        delBadgeCls = 'wp-del warn';
+        delBadgeTxt = 'Leaving pool';
       }
       kids.push(domEl('span', delBadgeCls, delBadgeTxt));
       setChildren(btn, kids);
@@ -2744,8 +2785,10 @@ function renderWalletChrome() {
   const staked = WALLET_STATE.stakedAtoms;
   const liquid = WALLET_STATE.liquidAtoms;
   const rec = WALLET_STATE.recordAtoms;
-  const needsBond = !mismatch && !delSigner && staked !== null && staked === 0n;
-  const bar = domEl('div', 'pos-bar' + (mismatch ? ' net-mismatch' : needsBond ? ' needs-bond' : ''));
+  const isUnknownState = !!(del && del.state === 'unknown');
+  const isPendingWithoutSigner = !!(del && !delSigner && (del.state === 'waiting' || del.state === 'leaving'));
+  const needsBond = !mismatch && !isUnknownState && !isPendingWithoutSigner && !delSigner && staked !== null && staked === 0n;
+  const bar = domEl('div', 'pos-bar' + (mismatch ? ' net-mismatch' : (needsBond || isUnknownState || isPendingWithoutSigner) ? ' needs-bond' : ''));
 
   const main = domEl('div', 'pos-main');
   const title = domEl('div', 'pos-title');
@@ -2761,6 +2804,41 @@ function renderWalletChrome() {
     swBtn.type = 'button';
     swBtn.onclick = () => openDrawer('account');
     actions.appendChild(swBtn);
+  } else if (isUnknownState) {
+    title.appendChild(domEl('span', '', 'Could not read delegation status from wallet'));
+    title.appendChild(domEl('span', 'badge b-warn', 'Status unavailable'));
+    main.appendChild(title);
+    main.appendChild(domEl('p', 'pos-sub',
+      (del && del.pendingNotice) ? del.pendingNotice : 'Your wallet could not report current delegation state. Refresh to retry.'));
+    const refBtn = domEl('button', 'btn btn-warn', 'Refresh Status');
+    refBtn.type = 'button';
+    refBtn.onclick = () => refreshWalletDetails();
+    actions.appendChild(refBtn);
+  } else if (isPendingWithoutSigner) {
+    const leavingPend = del.state === 'leaving';
+    title.appendChild(domEl('span', '', leavingPend ? 'Leaving pool' : 'Pending delegation'));
+    title.appendChild(domEl('span', 'badge b-warn', leavingPend ? 'Leaving pool' : 'Waiting to activate'));
+    main.appendChild(title);
+    main.appendChild(domEl('p', 'pos-sub',
+      del.pendingNotice || (leavingPend ? 'Your leave transaction is waiting to confirm.' : 'Your delegation transaction is waiting to confirm.')));
+    const metrics = domEl('div', 'pos-metrics');
+    if (staked !== null) {
+      const m = domEl('span');
+      m.appendChild(document.createTextNode('Bonded stake: '));
+      m.appendChild(domEl('strong', '', formatSeqAtoms(staked) + ' ' + ticker));
+      metrics.appendChild(m);
+    }
+    if (liquid !== null) {
+      const m = domEl('span');
+      m.appendChild(document.createTextNode('Liquid balance: '));
+      m.appendChild(domEl('strong', '', formatSeqAtoms(liquid) + ' ' + ticker));
+      metrics.appendChild(m);
+    }
+    if (metrics.children.length) main.appendChild(metrics);
+    const refBtn = domEl('button', 'btn btn-ghost', 'Refresh');
+    refBtn.type = 'button';
+    refBtn.onclick = () => refreshWalletDetails();
+    actions.appendChild(refBtn);
   } else if (delSigner) {
     const poolObj = DATA && Array.isArray(DATA.pools) ? DATA.pools.find((x) => x.signer === delSigner) : null;
     const isUndeclared = poolObj && poolObj.declared === false;
@@ -2773,7 +2851,7 @@ function renderWalletChrome() {
     main.appendChild(title);
 
     const net = poolObj ? poolNetApy(poolObj) : null;
-    const subText = (st === 'waiting' || st === 'leaving') && del && del.pendingNotice
+    const subText = (del && del.pendingNotice)
       ? del.pendingNotice
       : (net !== null
         ? 'Est. net APY ~' + fmtApy(net) + '. Coins stay in your wallet; earn while offline.'
@@ -2817,6 +2895,7 @@ function renderWalletChrome() {
     main.appendChild(title);
     const liqTxt = liquid !== null ? (formatSeqAtoms(liquid) + ' ' + ticker + ' liquid') : '';
     main.appendChild(domEl('p', 'pos-sub',
+      (del && del.pendingNotice ? del.pendingNotice + ' ' : '') +
       (liqTxt ? 'Wallet holds ' + liqTxt + ' and 0 bonded stake. ' : '') +
       'Register a staking output (any amount) in your wallet Stake tab before delegating to a pool. Your coins never leave your wallet.'));
     actions.appendChild(makeLink('/wallet/', 'Open Web Wallet ↗', 'btn btn-primary', false));
@@ -2830,7 +2909,8 @@ function renderWalletChrome() {
       title.appendChild(domEl('span', 'badge b-ok', formatSeqAtoms(staked) + ' ' + ticker + ' bonded'));
     }
     main.appendChild(title);
-    main.appendChild(domEl('p', 'pos-sub', 'Pick any public pool below and click Delegate. Your coins stay in your wallet and earn while offline.'));
+    main.appendChild(domEl('p', 'pos-sub',
+      (del && del.pendingNotice) ? del.pendingNotice : 'Pick any public pool below and click Delegate. Your coins stay in your wallet and earn while offline.'));
     const metrics = domEl('div', 'pos-metrics');
     if (staked !== null) {
       const m = domEl('span');
@@ -4290,9 +4370,11 @@ function openDrawer(mode) {
   if (!DRAWER_MODE && typeof document !== 'undefined') {
     PREV_FOCUS = document.activeElement || null;
   }
+  DRAWER_REQ_ID += 1;
   DRAWER_MODE = mode;
   DRAWER_MSG = null;
   DRAWER_DONE = null;
+  DRAWER_BUSY = false;
   const bd = $('drawer-backdrop');
   if (bd) bd.hidden = false;
   lockBodyScroll(true);
@@ -4328,6 +4410,7 @@ function openClaimDrawer(signer) {
 }
 
 function closeDrawer() {
+  DRAWER_REQ_ID += 1;
   DRAWER_MODE = null;
   DRAWER_MSG = null;
   DRAWER_DONE = null;
@@ -4624,24 +4707,30 @@ function renderClaimDrawer(body) {
     btn.disabled = DRAWER_BUSY || !!mismatch;
     btn.onclick = async () => {
       if (walletNetworkMismatch() || !isValidPubkey(PENDING_POOL)) return;
+      const targetPool = PENDING_POOL;
+      const myReq = ++DRAWER_REQ_ID;
       DRAWER_BUSY = true;
       DRAWER_MSG = { kind: 'info', text: 'Approve claimPoolRewards in your wallet…' };
       renderDrawer();
       try {
-        const res = await walletRequest('claimPoolRewards', { signer: PENDING_POOL });
-        CLAIMED_SIGNERS.add(PENDING_POOL);
-        DRAWER_BUSY = false;
-        DRAWER_DONE = {
-          title: 'Pool Rewards Claimed',
-          text: 'Your pool pot claim transaction was submitted. You remain delegated to ' + poolDisplayName(PENDING_POOL, true) + '.',
-          txid: res && res.txid,
-        };
-        renderDrawer();
+        const res = await walletRequest('claimPoolRewards', { signer: targetPool });
+        CLAIMED_SIGNERS.add(targetPool);
+        if (myReq === DRAWER_REQ_ID) {
+          DRAWER_BUSY = false;
+          DRAWER_DONE = {
+            title: 'Pool Rewards Claimed',
+            text: 'Claim submitted. Eligible pot rewards have been claimed; any rewards still inside coinbase maturity remain in the pot. You remain delegated to ' + poolDisplayName(targetPool, true) + '.',
+            txid: res && res.txid,
+          };
+          renderDrawer();
+        }
         await refreshWalletDetails();
       } catch (e) {
-        DRAWER_BUSY = false;
-        DRAWER_MSG = { kind: 'err', text: 'Could not claim rewards: ' + (e && e.message ? e.message : String(e)) };
-        renderDrawer();
+        if (myReq === DRAWER_REQ_ID) {
+          DRAWER_BUSY = false;
+          DRAWER_MSG = { kind: 'err', text: 'Could not claim rewards: ' + (e && e.message ? e.message : String(e)) };
+          renderDrawer();
+        }
       }
     };
     kids.push(btn);
@@ -4679,7 +4768,8 @@ function renderDelegateDrawer(body) {
   const staked = WALLET_STATE.stakedAtoms;
   const liquid = WALLET_STATE.liquidAtoms;
   const rec = WALLET_STATE.recordAtoms;
-  const needsBond = !isLeaving && staked !== null && staked === 0n;
+  const isUnknownState = !!(del && del.state === 'unknown');
+  const needsBond = !isLeaving && !isUnknownState && staked !== null && staked === 0n;
   const walletBlocksAction = !!(del && (
     (isLeaving && del.canLeave === false) ||
     (isSwitching && del.canMove === false) ||
@@ -4726,10 +4816,24 @@ function renderDelegateDrawer(body) {
     kids.push(sBox);
   }
 
-  // Pending delegation notice (state === 'waiting' || state === 'leaving')
-  if (del && (del.state === 'waiting' || del.state === 'leaving') && del.pendingNotice) {
+  // Unknown delegation state guard (never misleads with "0 bonded")
+  if (isUnknownState && !mismatch) {
+    const uBox = domEl('div', 'claim-guard');
+    uBox.appendChild(domEl('h3', '', 'Could not read delegation status from wallet'));
+    uBox.appendChild(domEl('p', '',
+      (del && del.pendingNotice) ? del.pendingNotice : 'Your wallet could not report current delegation state. Refresh before submitting a transaction.'));
+    const refBtn = domEl('button', 'btn btn-warn', 'Refresh Status');
+    refBtn.type = 'button';
+    refBtn.onclick = () => refreshWalletDetails();
+    uBox.appendChild(refBtn);
+    kids.push(uBox);
+  }
+
+  // Pending notice surfaced for ALL states (waiting, leaving, none rejoin notices, etc.)
+  if (del && !isUnknownState && del.pendingNotice) {
     const pBox = domEl('div', 'drawer-msg info');
-    pBox.appendChild(domEl('span', '', 'Pending wallet state (' + del.state + '): ' + del.pendingNotice));
+    const prefix = del.state === 'waiting' || del.state === 'leaving' ? ('Pending wallet state (' + del.state + '): ') : 'Wallet notice: ';
+    pBox.appendChild(domEl('span', '', prefix + del.pendingNotice));
     kids.push(pBox);
   }
 
@@ -4769,9 +4873,9 @@ function renderDelegateDrawer(body) {
   if (leavingSplit) {
     const guard = domEl('div', 'claim-guard' + (alreadyClaimed ? ' claimed' : ''));
     if (alreadyClaimed) {
-      guard.appendChild(domEl('h3', '', '✓ Pool pot rewards claimed: safe to ' + (isSwitching ? 'switch' : 'leave')));
+      guard.appendChild(domEl('h3', '', '✓ Claim submitted: safe to ' + (isSwitching ? 'switch' : 'leave')));
       guard.appendChild(domEl('p', '',
-        'Your claim for ' + poolDisplayName(currentSigner, true) + ' succeeded. You can now proceed below.'));
+        'Claim submitted. Eligible pot rewards have been claimed; any rewards still inside coinbase maturity remain in the pot.'));
     } else {
       guard.appendChild(domEl('h3', '', 'Claim your pool pot rewards first'));
       guard.appendChild(domEl('p', '',
@@ -4783,24 +4887,30 @@ function renderDelegateDrawer(body) {
         claimBtn.disabled = DRAWER_BUSY || !!mismatch;
         claimBtn.onclick = async () => {
           if (walletNetworkMismatch() || !isValidPubkey(currentSigner)) return;
+          const claimSigner = currentSigner;
+          const myReq = ++DRAWER_REQ_ID;
           DRAWER_BUSY = true;
           DRAWER_MSG = { kind: 'info', text: 'Approve claimPoolRewards in your wallet…' };
           renderDrawer();
           try {
-            const res = await walletRequest('claimPoolRewards', { signer: currentSigner });
-            CLAIMED_SIGNERS.add(currentSigner);
-            DRAWER_BUSY = false;
-            DRAWER_MSG = {
-              kind: 'ok',
-              text: 'Pool pot rewards claimed! You can now safely ' + (isSwitching ? 'switch pools.' : 'leave the pool.'),
-              txid: res && res.txid,
-            };
-            renderDrawer();
-            refreshWalletDetails();
+            const res = await walletRequest('claimPoolRewards', { signer: claimSigner });
+            CLAIMED_SIGNERS.add(claimSigner);
+            if (myReq === DRAWER_REQ_ID) {
+              DRAWER_BUSY = false;
+              DRAWER_MSG = {
+                kind: 'ok',
+                text: 'Claim submitted. Eligible pot rewards have been claimed; any rewards still inside coinbase maturity remain in the pot.',
+                txid: res && res.txid,
+              };
+              renderDrawer();
+            }
+            await refreshWalletDetails();
           } catch (e) {
-            DRAWER_BUSY = false;
-            DRAWER_MSG = { kind: 'err', text: 'Could not claim rewards: ' + (e && e.message ? e.message : String(e)) };
-            renderDrawer();
+            if (myReq === DRAWER_REQ_ID) {
+              DRAWER_BUSY = false;
+              DRAWER_MSG = { kind: 'err', text: 'Could not claim rewards: ' + (e && e.message ? e.message : String(e)) };
+              renderDrawer();
+            }
           }
         };
         guard.appendChild(claimBtn);
@@ -4851,7 +4961,7 @@ function renderDelegateDrawer(body) {
   [
     'Your bonded coins never move. A tiny refundable on-chain record deposit links your stake to the pool and returns (minus tx fee) when you leave.',
     'Your wallet can stay offline after delegating (no 24/7 node needed), and you can leave or switch at any time.',
-    'Pools must announce any fee or policy change ' + noticeSpanText(DATA) + ' in advance.',
+    'Pools must announce any fee or policy change ' + noticeBlocksPhrase(DATA) + ' in advance.',
   ].forEach((txt) => {
     const li = domEl('li');
     li.appendChild(domEl('span', 'chk', '✓'));
@@ -4888,27 +4998,33 @@ function renderDelegateDrawer(body) {
     actBtn.onclick = async () => {
       if (walletNetworkMismatch() || selfDel || needsBond || walletBlocksAction) return;
       if (!isLeaving && !isValidPubkey(PENDING_POOL)) return;
+      const targetPool = PENDING_POOL;
+      const myReq = ++DRAWER_REQ_ID;
       DRAWER_BUSY = true;
       DRAWER_MSG = { kind: 'info', text: 'Review and sign the staking request in your wallet…' };
       renderDrawer();
       try {
         const res = isLeaving
           ? await walletRequest('undelegatePool', {})
-          : await walletRequest('delegateToPool', { signer: PENDING_POOL });
-        DRAWER_BUSY = false;
-        DRAWER_DONE = {
-          title: isLeaving ? 'Delegation Removed' : (isSwitching ? 'Pool Switched' : 'Delegation Submitted'),
-          text: isLeaving
-            ? 'Your leave transaction was submitted. Your stake weight returns once confirmed, and your record deposit returns minus the transaction fee.'
-            : 'Your delegation to ' + poolDisplayName(PENDING_POOL, true) + ' was submitted. Your bonded coins never leave your wallet.',
-          txid: res && res.txid,
-        };
-        renderDrawer();
+          : await walletRequest('delegateToPool', { signer: targetPool });
+        if (myReq === DRAWER_REQ_ID) {
+          DRAWER_BUSY = false;
+          DRAWER_DONE = {
+            title: isLeaving ? 'Delegation Removed' : (isSwitching ? 'Pool Switched' : 'Delegation Submitted'),
+            text: isLeaving
+              ? 'Your ' + ticker + ' stays staked. Your delegation record deposit returns to your wallet once confirmed.'
+              : 'Your delegation to ' + poolDisplayName(targetPool, true) + ' was submitted. Your bonded coins never leave your wallet.',
+            txid: res && res.txid,
+          };
+          renderDrawer();
+        }
         await refreshWalletDetails();
       } catch (e) {
-        DRAWER_BUSY = false;
-        DRAWER_MSG = { kind: 'err', text: 'Wallet request failed: ' + (e && e.message ? e.message : String(e)) };
-        renderDrawer();
+        if (myReq === DRAWER_REQ_ID) {
+          DRAWER_BUSY = false;
+          DRAWER_MSG = { kind: 'err', text: 'Wallet request failed: ' + (e && e.message ? e.message : String(e)) };
+          renderDrawer();
+        }
       }
     };
     kids.push(actBtn);
@@ -5157,6 +5273,16 @@ renderWalletChrome();
 load();
 loadEconomics();
 restoreWalletSession();
-setInterval(() => { load(); loadEconomics(); }, REFRESH_MS);
+setInterval(() => {
+  load();
+  loadEconomics();
+  walletRefreshTicks += 1;
+  if (WALLET_STATE.account && !DRAWER_BUSY) {
+    const st = WALLET_STATE.delegation && WALLET_STATE.delegation.state;
+    if (st === 'waiting' || st === 'leaving' || walletRefreshTicks % 2 === 0) {
+      refreshWalletDetails();
+    }
+  }
+}, REFRESH_MS);
 </script>
 </body></html>
