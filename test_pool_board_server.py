@@ -488,9 +488,11 @@ class TestHttp(unittest.TestCase):
             self.assertIn(b"<title>", body)
             lower = {k.lower(): v for k, v in headers.items()}
             csp = lower.get("content-security-policy", "")
-            for directive in ("default-src 'none'", "script-src 'unsafe-inline'",
+            for directive in ("default-src 'none'", "script-src 'self' 'unsafe-inline'",
                               "style-src 'unsafe-inline'", "img-src 'self'",
-                              "connect-src 'self'", "frame-ancestors 'none'"):
+                              "connect-src 'self' http://127.0.0.1:* http://localhost:* "
+                              "wss://relay.primal.net wss://relay.damus.io",
+                              "frame-ancestors 'none'"):
                 self.assertIn(directive, csp, path)
             self.assertEqual(lower.get("x-frame-options"), "DENY", path)
             self.assertEqual(lower.get("x-content-type-options"), "nosniff", path)
@@ -585,13 +587,20 @@ class TestPageContract(unittest.TestCase):
                              "external asset in the board page: %s" % m)
 
     def test_page_escapes_node_supplied_text(self):
-        """Signer keys and payout strings come from the chain. They are hex and
-        generated text today, but the page must not be one bad string away from
-        injecting markup."""
+        """Signer keys, payout strings, and feed values come from the chain.
+        The page must render strictly via DOM nodes and textContent with zero
+        innerHTML or insertAdjacentHTML writes, and follow Sequentia copy rules."""
         page = (HERE / "index.html").read_text()
-        self.assertIn("const esc =", page)
-        self.assertIn("esc(p.signer)", page)
-        self.assertIn("esc(p.payout)", page)
+        self.assertNotIn("innerHTML", page, "index.html must never use innerHTML")
+        self.assertNotIn("insertAdjacentHTML", page, "index.html must never use insertAdjacentHTML")
+        self.assertNotIn("sbtc", page.lower(), "index.html must never mention SBTC")
+        self.assertIn("Sequence (tSEQ on testnet)", page, "official Sequence token name must be preserved")
+        self.assertIn("Sequence (SEQ)", page, "mainnet Sequence token name must be preserved")
+        for tok in ("sequentia-wallet-extension", "sequentia-web-wallet",
+                    "sequentia-connect", "nostrconnect://", "BroadcastChannel",
+                    "delegateToPool", "undelegatePool", "getDelegationState",
+                    "claimPoolRewards", "started_at"):
+            self.assertIn(tok, page, "index.html missing wallet/economics contract %s" % tok)
 
     def test_page_does_not_identify_a_pool_by_its_opening(self):
         page = (HERE / "index.html").read_text()

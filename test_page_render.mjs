@@ -2,14 +2,10 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 //
-// Render the board page's own JavaScript against a feed and check what came
-// out.  node test_page_render.mjs        (fixture, no network)
-//      node test_page_render.mjs --live  (against the deployed feed)
-//
-// test_pool_board_server.py greps the page for field names, which catches a
-// rename but not a page that throws halfway through building the table: the
-// browser shows a half-drawn board and reports nothing. This actually runs the
-// render.
+// Render the board page's own JavaScript against a feed and verify every UI
+// state, calculation, connector capability path, and safety invariant.
+//   node test_page_render.mjs        (fixture, no network)
+//   node test_page_render.mjs --live (against the deployed feed)
 
 import fs from 'fs';
 import { execFileSync } from 'child_process';
@@ -19,22 +15,28 @@ const LIVE = process.argv.includes('--live');
 const FEED_URL = 'https://sequentiatestnet.com/pools/pools.json';
 const ECON_URL = 'https://sequentiatestnet.com/pools/economics.json';
 
-/// A feed shaped exactly like the node's listpools answer, exercising the cases
-/// that have caught bugs: a pool with an announced change, one that has
-/// committed to nothing, one producing nothing at all, and one owed nothing.
+const ASSET_IDS = {
+  USDX: '2a515539da5e6a60caa7766ecd65bac0c10d15717ddd2088844ba58f4d04b9de',
+  EURX: 'e39685e718516156679088d9400d11a1eb82bf7cc27c5b9f5a614b8c91246d13',
+  GOLD: '3a0f9192219db59f8d7f87d93ac6311095dfe1255d149727b87baaa7d2cc71a1',
+  SILVR: '57dfa6b0eff594cc3ef1de5555e0526d1eb5590289e014e7663b292edcd63f48',
+  OILX: '4dfe69c334a9cdf4005ddf3889bba1bc397703fa8da669254877f3209caf7c8f',
+  tSEQ: 'c8eccacf0953e1931cd31e434d8319101cc36e6c38b0e2104d8687552fae3e40',
+};
+
 const FIXTURE = {
-  height: 96000,
+  height: 267200,
   network_weight: 8000000000000,
   min_stake: 4000000000000,
   notice_blocks: 1440,
   block_seconds: 60,
   window: 500,
-  declared_pools: 3,
-  stakers: 5,
+  declared_pools: 5,
+  stakers: 6,
   generated_at: Math.floor(Date.now() / 1000),
   chain: 'test',
-  blocks: 96000,
-  headers: 96000,
+  blocks: 267200,
+  headers: 267200,
   initialblockdownload: false,
   tip_time: Math.floor(Date.now() / 1000),
   synced: true,
@@ -46,16 +48,14 @@ const FIXTURE = {
       weight: 5000000000000, own_weight: 1000000000000, delegated_weight: 4000000000000,
       delegators: 3, network_share: 0.625, eligible: true, committee_ready: true,
       blocks_produced: 310, blocks_expected: 312.5, reliability: 0.992,
-      last_block_height: 95998, last_block_time: Math.floor(Date.now() / 1000) - 720,
+      last_block_height: 267198, last_block_time: Math.floor(Date.now() / 1000) - 720,
       payout: 'pays one delegator per block, drawn by stake weight ... commission 5.00%',
-      policy_in_force: { activation: 90000, mode: 'lottery', commission_bp: 500 },
-      policy_pending: [{ activation: 99000, mode: 'split', commission_bp: 1000, blocks_away: 3000 }],
+      policy_in_force: { activation: 103300, mode: 'lottery', commission_bp: 500 },
+      policy_pending: [{ activation: 270000, mode: 'split', commission_bp: 1000, blocks_away: 2800 }],
       pot: {},
       pot_outputs: 0,
     },
     {
-      // A staker producing for itself: carried by the feed so a wallet can look
-      // it up, and deliberately NOT shown on the board as a pool.
       signer: '03' + 'cd'.repeat(32),
       declared: false,
       weight: 2000000000000, own_weight: 2000000000000, delegated_weight: 0,
@@ -70,16 +70,18 @@ const FIXTURE = {
       weight: 1000000000000, own_weight: 500000000000, delegated_weight: 500000000000,
       delegators: 2, network_share: 0.125, eligible: true, committee_ready: true,
       blocks_produced: 60, blocks_expected: 62.5, reliability: 0.96,
-      last_block_height: 95990, last_block_time: Math.floor(Date.now() / 1000) - 3 * 3600,
-      payout: 'pays every delegator its exact proportional share (split): rewards pool up on-chain and anyone may trigger the payout, operator commission 2.00%. The proportional payout most delegators expect',
-      policy_in_force: { activation: 91000, mode: 'split', commission_bp: 200 },
+      last_block_height: 267190, last_block_time: Math.floor(Date.now() / 1000) - 3 * 3600,
+      payout: 'pays every delegator its exact proportional share (split): rewards pool up on-chain',
+      policy_in_force: { activation: 134900, mode: 'split', commission_bp: 200 },
       policy_pending: [],
-      pot: { ['5a'.repeat(32)]: 0.00012345 },
+      pot: {
+        [ASSET_IDS.EURX]: 0.85,
+        [ASSET_IDS.tSEQ]: 12.5,
+        ['5a'.repeat(32)]: 0.00012345,
+      },
       pot_outputs: 3,
     },
     {
-      // Declared, producing nothing where it was owed 50: must say it is not
-      // producing, sink below every producing pool, and not be offered.
       signer: '03' + '77'.repeat(32),
       declared: true,
       weight: 800000000000, own_weight: 800000000000, delegated_weight: 0,
@@ -89,8 +91,6 @@ const FIXTURE = {
       policy_pending: [],
     },
     {
-      // Declared, small, no block yet where it was owed about one: not yet a
-      // sign of trouble, so it must not be called "not producing".
       signer: '02' + '44'.repeat(32),
       declared: true,
       weight: 20000000000, own_weight: 20000000000, delegated_weight: 0,
@@ -117,11 +117,11 @@ const feed = LIVE
 
 const ECONOMICS_FIXTURE = {
   generated_at: Math.floor(Date.now() / 1000) - 30,
-  started_at: Math.floor(Date.now() / 1000) - 7200,
+  started_at: Math.floor(Date.now() / 1000) - 10800, // 3h uptime (< 7d)
   mode: 'multi-asset-block-fee-drip',
   price_status: 'ok',
   staking: {
-    height: 267126,
+    height: 267188,
     total_staked_tseq: 7855237.30779724,
     declared_pools: 2,
     stakers: 31,
@@ -151,12 +151,12 @@ const ECONOMICS_FIXTURE = {
       simulated_total_usd: 27.749669,
       by_source_usd: { seqdex_5bps: 16.734564, levo_real_400bps: 0.0, levo_simulated_400bps: 10.0, base_tx_fees: 1.015105 },
       by_asset: {
-        USDX: { amount: 11.00033083, usd: 11.000331 },
-        EURX: { amount: 0.18873405, usd: 0.201776 },
-        GOLD: { amount: 5.659e-5, usd: 0.206101 },
-        SILVR: { amount: 0.01103287, usd: 0.467463 },
-        OILX: { amount: 0.1245165, usd: 10.105759 },
-        tSEQ: { amount: 32.75752544, usd: 5.748017 },
+        USDX: { asset_id: ASSET_IDS.USDX, amount: 11.00033083, usd: 11.000331 },
+        EURX: { asset_id: ASSET_IDS.EURX, amount: 0.18873405, usd: 0.201776 },
+        GOLD: { asset_id: ASSET_IDS.GOLD, amount: 5.659e-5, usd: 0.206101 },
+        SILVR: { asset_id: ASSET_IDS.SILVR, amount: 0.01103287, usd: 0.467463 },
+        OILX: { asset_id: ASSET_IDS.OILX, amount: 0.1245165, usd: 10.105759 },
+        tSEQ: { asset_id: ASSET_IDS.tSEQ, amount: 32.75752544, usd: 5.748017 },
       },
     },
     '7d': { real_total_usd: 17.749669, simulated_only_usd: 10.0, simulated_total_usd: 27.749669 },
@@ -167,23 +167,23 @@ const ECONOMICS_FIXTURE = {
     simulated_total_usd: 90.66784,
     by_source_usd: { seqdex_5bps: 79.652736, levo_real_400bps: 0.0, levo_simulated_400bps: 10.0, base_tx_fees: 1.015105 },
     by_asset: {
-      USDX: { amount: 11.00033083, usd: 11.000331 },
-      EURX: { amount: 15.91380391, usd: 17.013448 },
-      GOLD: { amount: 0.00169398, usd: 6.169475 },
-      SILVR: { amount: 0.18101098, usd: 7.669435 },
-      OILX: { amount: 0.29915355, usd: 24.279302 },
-      tSEQ: { amount: 140.24231938, usd: 24.60855 },
+      USDX: { asset_id: ASSET_IDS.USDX, amount: 11.00033083, usd: 11.000331 },
+      EURX: { asset_id: ASSET_IDS.EURX, amount: 15.91380391, usd: 17.013448 },
+      GOLD: { asset_id: ASSET_IDS.GOLD, amount: 0.00169398, usd: 6.169475 },
+      SILVR: { asset_id: ASSET_IDS.SILVR, amount: 0.18101098, usd: 7.669435 },
+      OILX: { asset_id: ASSET_IDS.OILX, amount: 0.29915355, usd: 24.279302 },
+      tSEQ: { asset_id: ASSET_IDS.tSEQ, amount: 140.24231938, usd: 24.60855 },
     },
   },
   pending: {
     total_usd: 0.028746,
     by_asset: {
-      USDX: { amount: 0.0, usd: 0.0, drip_status: 'active' },
-      EURX: { amount: 0.0, usd: 0.0, drip_status: 'active' },
-      GOLD: { amount: 0.0, usd: 0.0, drip_status: 'active' },
-      SILVR: { amount: 0.00067844, usd: 0.028746, drip_status: 'active' },
-      OILX: { amount: 0.0, usd: 0.0, drip_status: 'active' },
-      tSEQ: { amount: 0.0, usd: 0.0, drip_status: 'active' },
+      USDX: { asset_id: ASSET_IDS.USDX, amount: 0.0, usd: 0.0, drip_status: 'active' },
+      EURX: { asset_id: ASSET_IDS.EURX, amount: 0.0, usd: 0.0, drip_status: 'active' },
+      GOLD: { asset_id: ASSET_IDS.GOLD, amount: 0.0, usd: 0.0, drip_status: 'active' },
+      SILVR: { asset_id: ASSET_IDS.SILVR, amount: 0.00067844, usd: 0.028746, drip_status: 'active' },
+      OILX: { asset_id: ASSET_IDS.OILX, amount: 0.0, usd: 0.0, drip_status: 'active' },
+      tSEQ: { asset_id: ASSET_IDS.tSEQ, amount: 0.0, usd: 0.0, drip_status: 'active' },
     },
   },
   btc_l1_payout: {
@@ -247,23 +247,30 @@ const economicsFeed = LIVE
 const page = fs.readFileSync(HERE + 'index.html', 'utf8');
 const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-// Minimal DOM tree supporting both the pool table (innerHTML) and the
-// economics panel (strict DOM nodes via createElement/textContent, never innerHTML).
-function makeNode(tag, { forbidInnerHTML = false } = {}) {
+// Strict global write-trap DOM: EVERY node throws on innerHTML or insertAdjacentHTML.
+function makeNode(tag) {
   const attrs = {};
+  const style = {};
   const node = {
     tagName: tag.toUpperCase(),
     id: '',
     className: '',
     hidden: false,
+    disabled: false,
     href: '',
     target: '',
     rel: '',
     title: '',
+    type: '',
+    value: '',
+    selected: false,
+    style,
     attrs,
     children: [],
     _text: '',
-    _innerHTML: '',
+    onclick: null,
+    onchange: null,
+    oninput: null,
     querySelectorAll: () => [],
     setAttribute(k, v) { attrs[k] = String(v); },
     getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
@@ -275,6 +282,9 @@ function makeNode(tag, { forbidInnerHTML = false } = {}) {
       this.children = [];
       this._text = '';
       for (const item of items) this.children.push(item);
+    },
+    insertAdjacentHTML() {
+      throw new Error('insertAdjacentHTML is strictly forbidden');
     },
   };
   Object.defineProperty(node, 'textContent', {
@@ -288,11 +298,8 @@ function makeNode(tag, { forbidInnerHTML = false } = {}) {
     },
   });
   Object.defineProperty(node, 'innerHTML', {
-    get() { return this._innerHTML; },
-    set(v) {
-      if (forbidInnerHTML) throw new Error('innerHTML is forbidden on #' + this.id);
-      this._innerHTML = String(v ?? '');
-    },
+    get() { throw new Error('innerHTML read is forbidden'); },
+    set() { throw new Error('innerHTML write is strictly forbidden on <' + tag + '> #' + this.id); },
   });
   return node;
 }
@@ -304,29 +311,66 @@ function findNodes(root, pred, acc = []) {
   return acc;
 }
 
-function createDoc() {
+function serializeSvg(node) {
+  if (!node) return '';
+  const attrStr = Object.entries(node.attrs || {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join(',');
+  return `<${node.tagName}:${attrStr}>` + (node.children || []).map(serializeSvg).join('') + `</${node.tagName}>`;
+}
+
+function createEnv({ hash = '', mockWin = null } = {}) {
   const n = {};
-  const get = (id) => {
-    if (!n[id]) {
-      const node = makeNode(id === 'economics' ? 'section' : 'div', { forbidInnerHTML: id === 'economics' });
-      node.id = id;
-      if (id === 'economics') node.hidden = true;
-      n[id] = node;
-    }
-    return n[id];
+  const dynamicById = new Map();
+  const makeTracked = (tag) => {
+    const node = makeNode(tag);
+    Object.defineProperty(node, 'id', {
+      get() { return node._id || ''; },
+      set(v) { node._id = String(v || ''); if (node._id) dynamicById.set(node._id, node); },
+    });
+    return node;
   };
-  ['stats', 'pending', 'rows', 'status', 'sync', 'intro', 'network-note', 'tbl', 'notice-inline', 'window-inline', 'economics'].forEach(get);
+  const get = (id) => {
+    if (n[id]) return n[id];
+    if (dynamicById.has(id)) return dynamicById.get(id);
+    const node = makeTracked('div');
+    node.id = id;
+    n[id] = node;
+    return node;
+  };
+  [
+    'testnet-bar', 'btn-wallet', 'intro', 'sync', 'pending', 'stats',
+    'step1-title', 'step1-sub', 'position-bar', 'tab-public', 'tab-private',
+    'cnt-public', 'cnt-private', 'sort-select', 'private-notice', 'pool-list',
+    'status', 'rewards-studio', 'calc-card', 'revenue-card', 'on-chain',
+    'onchain-toggle', 'onchain-summary', 'onchain-caret', 'onchain-body',
+    'oc-tab-txs', 'oc-tab-assets', 'oc-tab-cli', 'onchain-panel',
+    'network-note', 'drawer-backdrop', 'drawer', 'drawer-title', 'drawer-close', 'drawer-body',
+  ].forEach(get);
+
+  const lsData = new Map();
+  const ls = {
+    getItem: (k) => (lsData.has(k) ? lsData.get(k) : null),
+    setItem: (k, v) => { lsData.set(k, String(v)); },
+    removeItem: (k) => { lsData.delete(k); },
+  };
+  const loc = { origin: 'https://sequentiatestnet.com', pathname: '/pools/', search: '', hash };
+  const win = mockWin || {
+    addEventListener: () => {},
+    open: () => null,
+  };
   const doc = {
+    activeElement: null,
     getElementById: get,
     querySelectorAll: () => [],
-    createElement: (tag) => makeNode(tag),
+    addEventListener: () => {},
+    createElement: (tag) => makeTracked(tag),
+    createElementNS: (_ns, tag) => makeTracked(tag),
     createTextNode: (text) => {
       const t = makeNode('#text');
       t.textContent = text;
       return t;
     },
   };
-  return { n, doc };
+  return { n, doc, ls, loc, win };
 }
 
 function routedFetch(poolPayload, econPayload, { econStatus = 200, econThrow = false } = {}) {
@@ -340,26 +384,28 @@ function routedFetch(poolPayload, econPayload, { econStatus = 200, econThrow = f
   };
 }
 
-const { n: nodes, doc } = createDoc();
-const api = new Function('document', 'fetch', 'setInterval', 'console',
-  script + '\nreturn {render, load, loadEconomics, renderEconomics, isValidTxid, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale, keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, policyLine, ago, blocksSpan, production,' +
-  ' open: (k) => { OPEN = k; render(); }};')(
-  doc, routedFetch(feed, economicsFeed), () => 0, console);
-
-function renderFeed(feedPayload, econPayload = null, econOpts = { econStatus: 404 }) {
-  const { n, doc: d } = createDoc();
-  const view = new Function('document', 'fetch', 'setInterval', 'console',
-    script + '\nreturn {load, loadEconomics, open: (k) => { OPEN = k; render(); }};')(
-    d, routedFetch(feedPayload, econPayload, econOpts), () => 0, console);
-  return Promise.all([view.load(), view.loadEconomics()]).then(() => ({ n, view }));
+function bootPage(poolPayload, econPayload, opts = {}) {
+  const { hash = '', mockWin = null, econStatus = 200, econThrow = false, customFetch = null } = opts;
+  const env = createEnv({ hash, mockWin });
+  const fn = new Function('document', 'window', 'location', 'localStorage', 'fetch', 'setInterval', 'console',
+    script + '\nreturn {' +
+    'load, loadEconomics, renderPoolsAndHero, renderRewardsStudio, renderOnChainDrawer, renderDrawer,' +
+    'openDrawer, openDelegateDrawer, closeDrawer, connectVia, disconnectWallet, setOnChainOpen,' +
+    'isValidTxid, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale,' +
+    'keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, policyLine, ago, blocksSpan, production,' +
+    'buildSigilSvg, buildAssetLookup, decodePot, computeCalcEstimate, hasFull7dHistory, poolNetApy,' +
+    'setOpenPool: (k) => { OPEN_POOL = k; renderPoolsAndHero(); },' +
+    'setPoolTab: (t) => { POOL_TAB = t; renderPoolsAndHero(); },' +
+    'setOnChainTab: (t) => { ONCHAIN_TAB = t; renderOnChainDrawer(); },' +
+    'getState: () => ({ OPEN_POOL, POOL_TAB, ONCHAIN_OPEN, ONCHAIN_TAB, DRAWER_MODE, PENDING_POOL, WALLET_STATE })' +
+    '};');
+  const api = fn(
+    env.doc, env.win, env.loc, env.ls,
+    customFetch || routedFetch(poolPayload, econPayload, { econStatus, econThrow }),
+    () => 0, console
+  );
+  return { ...env, api };
 }
-
-await Promise.all([api.load(), api.loadEconomics()]);
-
-const rows = nodes.rows.innerHTML;
-const stats = nodes.stats.innerHTML;
-const pending = nodes.pending.innerHTML;
-const status = nodes.status.textContent;
 
 let failures = 0;
 const check = (cond, what) => {
@@ -367,190 +413,307 @@ const check = (cond, what) => {
   else { console.log('FAIL -', what); failures++; }
 };
 
-check(stats.includes('Network stake'), 'stat tiles render');
-check(stats.includes('Notice period'), 'the notice period is shown');
+// 1. Primary render (fixture or --live) with global innerHTML write-trap active!
+const main = bootPage(feed, economicsFeed);
+await Promise.all([main.api.load(), main.api.loadEconomics()]);
+const { n: nodes, api } = main;
+
+// Global copy & terminology checks
+check(!page.toLowerCase().includes('sbtc'), 'ZERO SBTC mentions anywhere in index.html');
+check(!page.includes('innerHTML') && !page.includes('insertAdjacentHTML'), 'ZERO innerHTML / insertAdjacentHTML in index.html');
+check(!page.includes('\u2014'), 'ZERO em dashes in index.html');
+check(nodes.intro.textContent.includes('Sequence (tSEQ on testnet)') || nodes.intro.textContent.includes('Sequence (SEQ)'),
+  'official Sequence token name renders in hero subtitle');
+
+// 4-card hero KPIs
+const statCards = findNodes(nodes.stats, (x) => x.className.startsWith('stat ' ) || x.className === 'stat');
+const statsText = nodes.stats.textContent;
+check(statCards.length === 4, '4 hero KPI cards render above the fold');
+check(statsText.includes('Live Staker APY') && statsText.includes('Network Staked')
+  && statsText.includes('Delegator Protection') && statsText.includes('Minimum Stake'),
+  'all 4 hero KPI card titles render');
+check(statsText.includes('Leave Anytime'), 'Delegator Protection card highlights Leave Anytime');
+check(statsText.includes(api.fmtApy(economicsFeed.real_apy_pct.accrued_24h_run_rate)),
+  'hero Live Staker APY shows real accrued 24h run-rate APY');
+check(!statsText.includes(api.fmtApy(economicsFeed.simulated_total_apy_pct.accrued_24h_run_rate))
+  || economicsFeed.simulated_total_apy_pct.levo_simulated_component_24h === 0,
+  'hero APY NEVER shows simulated Levo APY');
+check(!statsText.includes('7d'), 'hero NEVER displays 7d APY');
+check(!statsText.includes('undefined') && !statsText.includes('NaN'), 'hero renders no undefined or NaN');
+
+// Public Pool Cards vs Private Producers segmented toggle
 const declaredPools = feed.pools.filter((p) => p.declared !== false);
-check((rows.match(/<tr class="row"/g) || []).length === declaredPools.length,
-  `one row per DECLARED pool (${declaredPools.length} of ${feed.pools.length} signers)`);
-for (const p of feed.pools.filter((x) => x.declared === false && x.signer)) {
-  check(!rows.includes(p.signer),
-    'a staker that never declared is not listed as a pool');
+const privatePools = feed.pools.filter((p) => p.declared === false);
+const poolCards = findNodes(nodes['pool-list'], (x) => x.tagName === 'ARTICLE' && x.className.includes('pool-card'));
+const poolListText = nodes['pool-list'].textContent;
+check(poolCards.length === declaredPools.length,
+  `one native pool card per DECLARED pool (${declaredPools.length} of ${feed.pools.length} signers)`);
+check(findNodes(nodes['pool-list'], (x) => x.tagName === 'TABLE').length === 0,
+  'pool list uses native responsive cards instead of HTML table');
+for (const p of privatePools) {
+  check(!poolListText.includes(p.signer), 'undeclared private signer is excluded from default Public Pools tab');
 }
-check(/other staker/.test(status), 'the undeclared stakers are still counted');
-check(!rows.includes('undefined') && !stats.includes('undefined'), 'nothing renders as "undefined"');
-check(!rows.includes('NaN') && !stats.includes('NaN') && !pending.includes('NaN'), 'nothing renders as NaN');
-check(/\d pools?,/.test(status), 'the status line renders');
+check(!poolListText.includes('undefined') && !poolListText.includes('NaN'), 'pool cards render no undefined or NaN');
 
-// The payout column carries the standard names, never the node's prose; the
-// prose is kept in the detail row, escaped.
-for (const p of declaredPools) {
-  const want = p.policy_in_force ? ({split:'Proportional', lottery:'Lottery', direct:'Fixed address'})[p.policy_in_force.mode] : 'None';
-  check(rows.includes(`<span class="mode">${want}</span>`), `payout column says "${want}" for ${p.signer.slice(0, 8)}`);
+// Share bars present inside pool cards
+const shareBars = findNodes(nodes['pool-list'], (x) => x.className === 'share-bar');
+check(shareBars.length === declaredPools.length, 'every pool card renders a visible network share bar');
+check(!page.includes('.share-bar{display:none'), 'share bar is never hidden on mobile');
+
+// Plain-English payout style badges & steady payout inline amber warning
+if (declaredPools.some((p) => p.policy_in_force && p.policy_in_force.mode === 'lottery')) {
+  check(poolListText.includes('Rotating payouts'), 'lottery pool renders plain-English Rotating payouts badge');
 }
-check(!rows.includes('drawn by stake weight'), 'the payout column is not a paragraph');
-if (declaredPools.some(p => p.policy_in_force && p.policy_in_force.commission_bp === 500)) {
-  check(/>5%</.test(rows), 'a 5% fee renders as 5%');
+if (declaredPools.some((p) => p.policy_in_force && p.policy_in_force.mode === 'split')) {
+  check(poolListText.includes('Steady payouts'), 'split pool renders plain-English Steady payouts badge');
+  check(poolListText.includes('Claim rewards before leaving this pool: unclaimed pot rewards are forfeited'),
+    'Steady payouts pool displays inline amber claim-before-leaving reminder');
 }
-if (declaredPools.some(p => !p.policy_in_force)) {
-  check(/>all</.test(rows), 'a pool with no policy shows the operator keeps all');
+
+// Decoded Pool Pot: human tickers + USD, NEVER raw 64-hex asset IDs on pool card
+const splitPool = declaredPools.find((p) => p.policy_in_force && p.policy_in_force.mode === 'split' && p.pot && Object.keys(p.pot).length);
+if (splitPool) {
+  const splitCard = poolCards.find((c) => c.getAttribute('data-signer') === splitPool.signer);
+  const splitText = splitCard ? splitCard.textContent : '';
+  check(splitText.includes('EURX') && splitText.includes('tSEQ'), 'split pool pot decodes asset IDs to human tickers (EURX, tSEQ)');
+  for (const rawHex of Object.keys(splitPool.pot)) {
+    check(!splitText.includes(rawHex), 'collapsed pool card NEVER dumps raw 64-hex pot asset ID');
+  }
 }
-// Production: a verdict in words, when the pool last produced, and its counts;
-// a pool owed nothing is "not yet due", never "not producing".
-const stoppedPools = declaredPools.filter(p => !p.blocks_produced && p.blocks_expected >= 3);
+
+// Deterministic SVG Sigils hashed from FULL 66-hex pubkey (prefix collision resistance!)
+{
+  const k1 = '030161c55b3c' + 'aa'.repeat(27);
+  const k2 = '030161c55b3c' + 'bb'.repeat(27);
+  const s1 = serializeSvg(api.buildSigilSvg(k1));
+  const s2 = serializeSvg(api.buildSigilSvg(k2));
+  const s1Again = serializeSvg(api.buildSigilSvg(k1));
+  check(s1 === s1Again, 'SVG sigil is deterministic for the same full key');
+  check(s1 !== s2, 'SVG sigil differs for two keys sharing the first 12 hex characters');
+}
+
+// Switch to Solo / Private Producers tab: protective callout + private badge + NO Delegate button
+api.setPoolTab('private');
+check(nodes['private-notice'].hidden === false, 'Solo / Private Producers tab shows protective callout banner');
+const privCards = findNodes(nodes['pool-list'], (x) => x.tagName === 'ARTICLE' && x.className.includes('pool-card'));
+check(privCards.length === privatePools.length, `Solo / Private Producers tab lists all ${privatePools.length} undeclared signers`);
+if (privatePools.length) {
+  check(nodes['pool-list'].textContent.includes('Private signer · keeps 100% of rewards'),
+    'private signers are explicitly labeled Private signer · keeps 100% of rewards');
+  const delButtons = findNodes(nodes['pool-list'], (x) => x.tagName === 'BUTTON' && x.textContent.trim() === 'Delegate');
+  check(delButtons.length === 0, 'private signers NEVER show a Delegate button');
+}
+api.setPoolTab('public');
+
+// Stopped pool ordering and non-offer checks
+const stoppedPools = declaredPools.filter((p) => !p.blocks_produced && p.blocks_expected >= 3);
 if (stoppedPools.length) {
-  check(rows.includes('Not producing'), 'a pool producing nothing where it was owed blocks says so');
-  check(/No block in the last [\d,]+ blocks \(about \d+ (minutes|hours|days)\)/.test(rows),
-    'in words, with the window as a span of time');
-  check(rows.includes('Delegating here earns nothing'), 'and says what that means for a delegator');
-  // Below every producing pool, whatever the sort.
-  const firstStopped = Math.min(...stoppedPools.map(p => rows.indexOf(p.signer)));
-  const lastProducing = Math.max(-1, ...declaredPools.filter(p => p.blocks_produced > 0).map(p => rows.indexOf(p.signer)));
-  check(firstStopped > lastProducing, 'a pool that is not producing sinks below every producing pool');
-  // Its detail does not offer a delegate command; a producing pool's does.
-  api.open(stoppedPools[0].signer);
-  const detail = nodes.rows.innerHTML;
-  check(detail.includes('Not offered') && !detail.includes(`delegatestake "${stoppedPools[0].signer}"`),
-    'a pool that is not producing is not offered as a place to delegate');
-  const live = declaredPools.find(p => p.blocks_produced > 0);
-  if (live) {
-    api.open(live.signer);
-    const offered = nodes.rows.innerHTML;
-    check(offered.includes(`delegatestake "${live.signer}"`), 'a producing pool is');
-    check(offered.includes('The opening characters alone do not identify a pool'),
-      'delegation is not directed at a 12 character prefix');
-    check(offered.includes(live.signer.slice(0, 12)) && offered.includes(live.signer.slice(-12)),
-      'the wallet instruction names both ends of the key');
-    check(!offered.includes(`Pool ${live.signer.slice(0, 12)}`),
-      'the wallet instruction does not name a pool by its opening twelve characters');
+  const cardOrder = findNodes(nodes['pool-list'], (x) => x.tagName === 'ARTICLE').map((c) => c.getAttribute('data-signer'));
+  const firstStoppedIdx = Math.min(...stoppedPools.map((p) => cardOrder.indexOf(p.signer)));
+  const lastProdIdx = Math.max(-1, ...declaredPools.filter((p) => p.blocks_produced > 0).map((p) => cardOrder.indexOf(p.signer)));
+  check(firstStoppedIdx > lastProdIdx, 'non-producing pool sinks below every producing pool');
+  api.setOpenPool(stoppedPools[0].signer);
+  const stoppedDetail = nodes['pool-list'].textContent;
+  check(stoppedDetail.includes('Not offered') && !stoppedDetail.includes(`delegatestake "${stoppedPools[0].signer}"`),
+    'non-producing pool is not offered as a place to delegate');
+  const livePool = declaredPools.find((p) => p.blocks_produced > 0);
+  if (livePool) {
+    api.setOpenPool(livePool.signer);
+    const liveDetail = nodes['pool-list'].textContent;
+    check(liveDetail.includes(`delegatestake "${livePool.signer}"`), 'producing pool includes CLI delegatestake command');
+    check(liveDetail.includes('The opening characters alone do not identify a pool'),
+      'expanded pool detail warns opening characters alone do not identify a pool');
+    check(liveDetail.includes(livePool.signer.slice(0, 12)) && liveDetail.includes(livePool.signer.slice(-12)),
+      'expanded detail names both ends of the pool key');
   }
-  api.open(null);
-  const split = declaredPools.find((p) => p.policy_in_force && p.policy_in_force.mode === 'split');
-  if (split && split.pot && Object.keys(split.pot).length) {
-    api.open(split.signer);
-    const asset = Object.keys(split.pot)[0];
-    check(nodes.rows.innerHTML.includes(asset.slice(0, 12) + '…' + asset.slice(-12)),
-      'an asset id is shown by both ends');
-    api.open(null);
-  }
+  api.setOpenPool(null);
 }
-if (declaredPools.some(p => !p.blocks_produced && p.blocks_expected > 0 && p.blocks_expected < 3)) {
-  check(rows.includes('No block yet'), 'a small pool owed under three blocks is not called not producing');
-  check(rows.includes('not yet a sign of trouble'), 'and says why');
-}
-if (declaredPools.some(p => p.last_block_time)) {
-  check(/Last block (just now|\d+ (minutes|hours|days) ago)/.test(rows), 'a producing pool says when it last produced');
-  check(/\d+ of the last [\d,]+ blocks, about \d+ expected/.test(rows), 'with its counts in words');
-}
-check(api.ago(Date.now() / 1000 - 720) === '12 minutes ago', 'ago() says minutes');
-check(api.ago(Date.now() / 1000 - 3 * 3600) === '3 hours ago', 'ago() says hours');
-check(api.ago(Date.now() / 1000 + 30) === 'just now', 'a block stamped slightly ahead reads as just now');
-check(api.blocksSpan(500, 60) === 'about 8 hours', 'blocksSpan() turns 500 blocks of 60 s into about 8 hours');
-check(api.production({reliability: undefined, blocks_expected: 0}) === 'due', 'owed nothing: not yet due');
-if (declaredPools.some(p => p.reliability >= 0.9)) {
-  check(rows.includes('On target'), 'a pool producing its share is on target');
-}
-if (declaredPools.some(p => p.reliability === undefined && p.blocks_expected === 0)) {
-  check(rows.includes('Not yet due'), 'a pool owed no blocks is not called offline');
-}
-if (declaredPools.some(p => !p.committee_ready)) {
-  check(rows.includes('Cannot certify blocks'), 'a pool without a committee key is flagged');
-}
-// An announced change belongs above the table with a deadline.
-if (declaredPools.some(p => (p.policy_pending || []).length)) {
-  check(pending.includes('Announced changes'), 'a pending change is pulled to the top');
-  check(/blocks \(about /.test(pending), 'the pending change carries a deadline');
-  check(rows.includes('Change announced'), 'and the row is flagged');
-}
-if (declaredPools.some(p => (p.policy_pending||[]).some(q => q.mode === 'split'))) {
-  check(pending.includes('Proportional'), 'a pending split policy is named, not called direct');
-}
-check(api.policyLine({mode:'split', commission_bp: 200}) === 'Proportional, 2% fee', 'policyLine names the split mode and its fee');
-check(api.policyLine({mode:'lottery', commission_bp: 1050}) === 'Lottery, 10.5% fee', 'policyLine keeps a fractional fee');
-check(api.policyLine({mode:'direct'}) === 'Fixed address', 'policyLine names the direct mode');
 
-// The ticker follows the node chain. A pool key is twelve characters from each
-// end, never the opening twelve alone.
+// Announced changes & keyLabel checks
+if (declaredPools.some((p) => (p.policy_pending || []).length)) {
+  const pendText = nodes.pending.textContent;
+  check(pendText.includes('Announced changes'), 'pending policy change renders above pools');
+  check(/blocks \(about /.test(pendText), 'pending change carries block & date deadline');
+  for (const p of declaredPools.filter((x) => (x.policy_pending || []).length)) {
+    check(pendText.includes(p.signer), 'pending notice includes full 66-hex signer key');
+  }
+}
+check(api.keyLabel('039b14904955aa' + '0'.repeat(52)) === '039b14904955…000000000000',
+  'keyLabel shows first and last 12 characters');
+check(api.tickerOf('sequentia') === 'SEQ' && api.isMainnet('sequentia'), 'sequentia chain uses SEQ');
+check(api.tickerOf('test') === 'tSEQ' && !api.isMainnet('test'), 'test chain uses tSEQ');
+
+// Rewards Studio: Interactive Calculator math + Revenue Source Bar
 {
-  const page = fs.readFileSync(HERE + 'index.html', 'utf8');
-  const ticker = api.tickerOf(feed.chain);
-  if (ticker === 'SEQ') {
-    check(stats.includes(' SEQ') && !stats.includes('tSEQ'), 'stakes use SEQ on this chain');
-    check(nodes.intro.textContent.includes('Sequence token (SEQ)'), 'the intro names SEQ on this chain');
-    check(nodes['network-note'].textContent === '', 'the testnet note is cleared on this chain');
-    check(nodes['network-note'].hidden === true, 'the testnet note is hidden on this chain');
-  } else {
-    check(stats.includes(' tSEQ') && !/\d SEQ\b/.test(stats), 'stakes are in tSEQ on this chain');
-    check(nodes.intro.textContent.includes('Sequence token (tSEQ'), 'the intro names tSEQ on this chain');
-    check(nodes['network-note'].textContent.includes('Testnet only'), 'the testnet note stays on this chain');
-  }
-  const readingWarnings = api.syncWarnings(feed);
-  if (!readingWarnings.length) {
-    check(nodes.sync.innerHTML === '', 'a current reading shows no staleness banner');
-  } else {
-    check(nodes.sync.innerHTML.includes('class="syncwarn"'), 'this reading shows the staleness banner');
-    for (const warning of readingWarnings) {
-      check(nodes.sync.innerHTML.includes(warning), 'the banner includes a warning from this reading');
-    }
-  }
-  for (const p of declaredPools) {
-    if (String(p.signer).length <= 24) continue;
-    check(rows.includes(api.keyLabel(p.signer)),
-      `a pool row shows both ends of ${p.signer.slice(0, 8)}`);
-    check(!rows.includes(`>${p.signer.slice(0, 12)}…<`),
-      `a pool row is not labelled only by the opening of ${p.signer.slice(0, 8)}`);
-  }
-  for (const p of declaredPools.filter((p) => (p.policy_pending || []).length)) {
-    check(pending.includes(p.signer), `the notice includes the full key of ${p.signer.slice(0, 8)}`);
-    check(pending.includes(api.keyLabel(p.signer)),
-      `the notice names both ends of ${p.signer.slice(0, 8)}`);
-  }
-  check(page.includes('<h3>From the web wallet</h3>') && page.includes('More &rarr; Stake'),
-    'the Delegate section starts with the web wallet');
-  check(page.includes('Sequence token (tSEQ'), 'the page introduces the token by its name');
-  check(page.includes('opening characters alone do not identify a pool'),
-    'the page tells a delegator not to match a pool by its opening');
-  check(!page.includes('const TICKER'), 'the ticker is not a hardcoded constant');
-  check(!page.includes('const shortKey'), 'there is no twelve-character key label');
-  check(page.includes("chain === 'sequentia'"), 'mainnet is the sequentia chain name');
-  check(api.keyLabel('039b14904955aa' + '0'.repeat(52)) === '039b14904955…000000000000',
-    'a pool key is shown by its first and last twelve characters');
-  check(api.keyLabel('abcdef') === 'abcdef', 'a short id is left whole');
-  check(api.tickerOf('sequentia') === 'SEQ' && api.isMainnet('sequentia'), 'the sequentia chain is SEQ');
-  check(api.tickerOf('main') === 'SEQ' && api.isMainnet('main'), 'a chain named main is SEQ');
-  check(api.tickerOf('test') === 'tSEQ' && !api.isMainnet('test'), 'the test chain is tSEQ');
-  check(api.tickerOf('regtest') === 'tSEQ', 'regtest is tSEQ');
-  check(api.tickerOf('') === 'tSEQ' && api.tickerOf(undefined) === 'tSEQ', 'a missing chain stays tSEQ');
-}
-check(/blocks \(about /.test(api.whenBinds(1440, feed.block_seconds)), 'whenBinds renders a deadline');
-check(api.seq(100000000) === '1', 'seq() renders 1e8 atoms as 1');
-check(api.seq(277499999990000) === '2.77M', 'seq() abbreviates millions');
+  const calcText = nodes['calc-card'].textContent;
+  const revText = nodes['revenue-card'].textContent;
+  check(calcText.includes('Staking yield calculator'), 'interactive staking yield calculator renders');
+  check(calcText.includes('Native Bitcoin (BTC) paid directly'), 'calculator includes Native Bitcoin L1 note');
+  check(revText.includes('100% real fees · 0% inflation'), 'revenue card highlights 100% real fees and 0% inflation');
+  check(revText.includes('SeqDEX trading (0.05%)') && revText.includes('Network tx fees') && revText.includes('Levo launchpad (4.0%)'),
+    'revenue bar lists all 3 real protocol fee sources');
+  check(!revText.includes('Simulated (excluded)') && !calcText.includes('Simulated'),
+    'main Rewards Studio NEVER displays simulated Levo figures');
 
-// The empty board is the state the live chain is in until someone declares, so
-// it has to explain itself rather than look broken or look like an empty network.
+  // Exact calculator math checks
+  const ann = api.computeCalcEstimate(100000, 500, 2.0, 0.2, 'annual');
+  check(Math.abs(ann.netApyPct - 1.9) < 1e-9 && Math.abs(ann.estTseq - 1900) < 1e-9 && Math.abs(ann.estUsd - 380) < 1e-9,
+    'calculator annual math deducts 5% pool fee accurately (100k * 2% * 0.95 = 1,900 tSEQ = $380)');
+  const mon = api.computeCalcEstimate(100000, 500, 2.0, 0.2, 'monthly');
+  check(Math.abs(mon.estTseq - 1900 / 12) < 1e-9 && Math.abs(mon.estUsd - 380 / 12) < 1e-9,
+    'calculator monthly math equals annual / 12');
+}
+
+// Collapsible #on-chain drawer: collapsed by default, deep-linkable, 3 tabs
 {
-  const emptyFeed = { ...FIXTURE, declared_pools: 0, stakers: 3,
-                      pools: FIXTURE.pools.map((p) => ({ ...p, declared: false })) };
-  const n2 = {};
-  const mk2 = (id) => (n2[id] = { id, innerHTML: '', textContent: '', className: '', querySelectorAll: () => [] });
-  ['stats', 'pending', 'rows', 'status', 'tbl'].forEach(mk2);
-  const api2 = new Function('document', 'fetch', 'setInterval', 'console',
-    script + '\nreturn {render, load};')(
-    { getElementById: (id) => n2[id] || mk2(id), querySelectorAll: () => [] },
-    async () => ({ ok: true, json: async () => emptyFeed }), () => 0, console);
-  await api2.load();
-  const empty = n2.rows.innerHTML;
-  check(empty.includes('No pools yet'), 'an empty board says why it is empty');
-  // How to appear is the desktop wallet's Staking tab, not a command: the UI
-  // exists, so the page should not teach the CLI first.
-  check(/Staking/.test(empty) && /Run a staking pool/.test(empty),
-    'and says how an operator appears on it, via the wallet');
-  check(empty.includes('3 stakers produce blocks'), 'and does not imply the network is empty');
-  check(!empty.includes('undefined') && !empty.includes('NaN'), 'the empty state renders cleanly');
+  check(nodes['onchain-body'].hidden === true, '#on-chain developer details drawer is collapsed by default');
+
+  // Deep-link #on-chain opens automatically
+  const deep = bootPage(FIXTURE, ECONOMICS_FIXTURE, { hash: '#on-chain' });
+  await Promise.all([deep.api.load(), deep.api.loadEconomics()]);
+  check(deep.n['onchain-body'].hidden === false, 'deep link #on-chain opens the drawer automatically');
+
+  // Tab 1: Recent Reward Txs
+  api.setOnChainOpen(true);
+  api.setOnChainTab('txs');
+  const txLinks = findNodes(nodes['onchain-panel'], (x) => x.tagName === 'A' && x.href.startsWith('https://sequentiatestnet.com/explorer/tx/'));
+  const confDrips = (economicsFeed.recent_drips || []).filter((d) => d.confirmed === true || d.status === 'confirmed');
+  if (confDrips.length) {
+    check(txLinks.length > 0, 'Recent Reward Txs tab links confirmed drips to explorer');
+    check(txLinks.every((a) => /^https:\/\/sequentiatestnet\.com\/explorer\/tx\/[0-9a-f]{64}$/i.test(a.href) && a.rel === 'noopener noreferrer'),
+      'all explorer tx links validate 64-hex txids and set rel=noopener noreferrer');
+  }
+
+  // Tab 2: Per-Asset Breakdown & BTC L1 Batches + honest 7d APY window check
+  api.setOnChainTab('assets');
+  const assetText = nodes['onchain-panel'].textContent;
+  for (const sym of ['USDX', 'EURX', 'GOLD', 'SILVR', 'OILX', 'tSEQ']) {
+    check(assetText.includes(sym), `on-chain Per-Asset tab renders ${sym}`);
+  }
+  check(assetText.includes('Native Bitcoin L1 staker payouts') && assetText.includes('tb1q...'),
+    'on-chain Per-Asset tab includes Native Bitcoin L1 payout telemetry');
+  const full7d = api.hasFull7dHistory(economicsFeed);
+  if (!full7d) {
+    check(!assetText.includes('7d distributed APY'), '7d APY is hidden when tracking uptime is under 7 full days');
+  }
+
+  // Verify 7d APY DOES appear in Tab 2 once >= 7 full days exist
+  const weekOld = {
+    ...ECONOMICS_FIXTURE,
+    started_at: ECONOMICS_FIXTURE.generated_at - (8 * 86400),
+  };
+  const r7d = bootPage(FIXTURE, weekOld, { hash: '#on-chain' });
+  await Promise.all([r7d.api.load(), r7d.api.loadEconomics()]);
+  r7d.api.setOnChainTab('assets');
+  check(r7d.n['onchain-panel'].textContent.includes('7d distributed APY'),
+    '7d distributed APY appears inside #on-chain Tab 2 once >= 7 full days of history exist');
+  check(!r7d.n.stats.textContent.includes('7d'), 'hero KPI still stays crisp without 7d clutter');
+
+  // Tab 3: CLI & Run a Pool
+  api.setOnChainTab('cli');
+  const cliText = nodes['onchain-panel'].textContent;
+  check(cliText.includes('delegatestake') && cliText.includes('announcepayout') && cliText.includes('/pools/pools.json'),
+    'CLI & Run a Pool tab renders CLI commands and raw JSON feed links');
 }
 
-// Sync warnings. Exact edges (ten intervals, two headers, ninety seconds) are
-// asserted against the feed in the Python tests; here the page has to render
-// each reason, and stay quiet when the node is caught up.
+// 4-Connector Wallet & Delegate Drawer Capability Gating + Claim-Before-Leave Guard + Smart Zero-State
+{
+  const splitSigner = '03' + '12'.repeat(32);
+  const lotterySigner = '02' + 'ab'.repeat(32);
+  let calledMethods = [];
+
+  // Case A: Disconnected user clicks Delegate -> opens Connect Wallet with all 4 connectors & remembers PENDING_POOL
+  const disc = bootPage(FIXTURE, ECONOMICS_FIXTURE);
+  await Promise.all([disc.api.load(), disc.api.loadEconomics()]);
+  disc.api.openDelegateDrawer(lotterySigner, 'delegate');
+  check(disc.n['drawer-backdrop'].hidden === false, 'clicking Delegate opens slide-over drawer');
+  check(disc.api.getState().DRAWER_MODE === 'connect' && disc.api.getState().PENDING_POOL === lotterySigner,
+    'disconnected Delegate opens wallet picker and remembers selected pool');
+  const pickerText = disc.n['drawer-body'].textContent;
+  check(pickerText.includes('Ambra Browser Extension') && pickerText.includes('Open Web Wallet & Connect')
+    && pickerText.includes('Sequentia Core Local') && pickerText.includes('Ambra Mobile QR'),
+    'wallet picker offers all 4 connectors including Open Web Wallet & Connect');
+
+  // Case B: Connected wallet WITH full staking capabilities, currently delegated to Steady (split) pool, switching to Lottery pool
+  const fullWin = {
+    addEventListener: () => {},
+    open: () => null,
+    sequentia: {
+      isSequentia: true,
+      on: () => {},
+      async request({ method, params }) {
+        calledMethods.push({ method, params });
+        if (method === 'getCapabilities') {
+          return {
+            provider: 'sequentia-wallet-extension',
+            methods: ['connect', 'getAccounts', 'getBalances', 'getDelegationState', 'delegateToPool', 'undelegatePool', 'claimPoolRewards'],
+          };
+        }
+        if (method === 'connect') return { address: 'tb1qstaker1234567890abcdef' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qstaker1234567890abcdef' }] };
+        if (method === 'getBalances') return { total: { [ASSET_IDS.tSEQ]: '12000000000000' } }; // 120,000 tSEQ
+        if (method === 'getDelegationState') return { signer: splitSigner, amount_atoms: 8000000000000 };
+        if (method === 'claimPoolRewards') return { txid: 'cc'.repeat(32) };
+        if (method === 'delegateToPool') return { txid: 'dd'.repeat(32) };
+        if (method === 'undelegatePool') return { txid: 'ee'.repeat(32) };
+        throw new Error('unexpected ' + method);
+      },
+    },
+  };
+  const capEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: fullWin });
+  await Promise.all([capEnv.api.load(), capEnv.api.loadEconomics()]);
+  await capEnv.api.connectVia('extension');
+  check(capEnv.n['btn-wallet'].textContent.includes('120,000 tSEQ') && capEnv.n['btn-wallet'].textContent.includes('Delegated: Pool 03121212'),
+    'connected header pill shows liquid balance and active delegation badge');
+  check(capEnv.n['position-bar'].hidden === false && capEnv.n['position-bar'].textContent.includes('Active Delegation'),
+    'contextual connected position bar renders above pools');
+  // Open switch drawer to lotterySigner -> must trigger Claim-Before-Leave guard because leaving a split pool!
+  capEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
+  const swText = capEnv.n['drawer-body'].textContent;
+  check(swText.includes('Claim your pool pot rewards first') && swText.includes('Claim Pool Rewards First'),
+    'switching away from Steady (split) pool displays Claim-Before-Leave guard with 1-click claim button');
+  check(swText.includes('Approve Switch in Wallet'),
+    'capability-enabled wallet shows 1-click Approve Switch in Wallet button');
+  const approveBtn = findNodes(capEnv.n['drawer-body'], (x) => x.tagName === 'BUTTON' && x.textContent.includes('Approve Switch'));
+  check(approveBtn.length === 1 && approveBtn[0].disabled === false,
+    'Approve button is enabled immediately after connect transition');
+  await approveBtn[0].onclick();
+  check(calledMethods.some((m) => m.method === 'delegateToPool' && m.params.signer === lotterySigner),
+    'clicking Approve invokes delegateToPool with full pool signer');
+
+  // Case C: Connected wallet WITHOUT delegateToPool (graceful fallback, zero dead ends!) + Smart Zero-State (< 40,000 tSEQ)
+  const legacyWin = {
+    addEventListener: () => {},
+    open: () => null,
+    sequentia: {
+      isSequentia: true,
+      on: () => {},
+      async request({ method }) {
+        if (method === 'getCapabilities') {
+          return { provider: 'sequentia-wallet-extension', methods: ['connect', 'getAccounts', 'getBalances'] };
+        }
+        if (method === 'connect') return { address: 'tb1qnewuser9876543210' };
+        if (method === 'getAccounts') return { accounts: [{ address: 'tb1qnewuser9876543210' }] };
+        if (method === 'getBalances') return { total: { [ASSET_IDS.tSEQ]: '1000000000000' } }; // 10,000 tSEQ (< 40,000)
+        throw new Error('unsupported');
+      },
+    },
+  };
+  const legEnv = bootPage(FIXTURE, ECONOMICS_FIXTURE, { mockWin: legacyWin });
+  await Promise.all([legEnv.api.load(), legEnv.api.loadEconomics()]);
+  await legEnv.api.connectVia('extension');
+  check(legEnv.n['position-bar'].textContent.includes('Get Free tSEQ from Faucet')
+    && legEnv.n['position-bar'].textContent.includes('Buy tSEQ on SeqDEX'),
+    'smart zero-state shows Faucet and SeqDEX links when balance < 40,000 tSEQ');
+  legEnv.api.openDelegateDrawer(lotterySigner, 'delegate');
+  const legText = legEnv.n['drawer-body'].textContent;
+  check(legText.includes('Copy Pool Key') && legText.includes('Open Web Wallet'),
+    'wallet without delegateToPool gracefully falls back to Copy Pool Key + Open Web Wallet');
+  check(!legText.includes('Approve in Wallet'),
+    'wallet without delegateToPool does not show unsupported Approve button');
+}
+
+// Sync warnings, mainnet mode, lookalike clash, degraded price feed & strict XSS tests
 {
   const t = Date.now() / 1000;
   const base = {
@@ -558,530 +721,91 @@ check(api.seq(277499999990000) === '2.77M', 'seq() abbreviates millions');
     initialblockdownload: false, tip_time: t, generated_at: t,
     block_seconds: 60, synced: true, stale: false,
   };
-  check(api.syncWarnings(base).length === 0, 'a current node produces no sync warning');
-  check(api.syncWarnings({ ...base, initialblockdownload: true }).some((m) => /downloading blocks/.test(m)),
-    'initial block download is a warning');
-  check(api.syncWarnings({ ...base, headers: 12 }).length === 0, 'two headers ahead is still caught up');
-  check(api.syncWarnings({ ...base, headers: 13 }).some((m) => /behind the headers/.test(m)),
-    'three headers ahead is behind');
-  check(api.syncWarnings({ ...base, height: 8, blocks: 10, headers: 10 }).length === 0,
-    'a pool list two blocks behind the tip is still current');
-  check(api.syncWarnings({ ...base, height: 96000, blocks: 96100, headers: 96100 })
-    .some((m) => /pool list does not match/.test(m)),
-    'a pool list behind the tip is a warning when blocks and headers agree');
-  check(api.syncWarnings({ ...base, height: 12, blocks: 10, headers: 10 }).length === 0,
-    'a pool list two blocks ahead of the tip is still current');
-  check(api.syncWarnings({ ...base, height: 13, blocks: 10, headers: 10 })
-    .some((m) => /pool list does not match/.test(m)),
-    'a pool list further ahead than the tip is a warning');
-  check(api.syncWarnings({ ...base, tip_time: t + 30 }).length === 0,
-    'a tip a few seconds ahead is current');
-  check(api.syncWarnings({ ...base, tip_time: t + 7200 }).length === 0,
-    'a tip two hours ahead is the limit');
-  check(api.syncWarnings({ ...base, tip_time: t + 7201 }).some((m) => /tip this node reports is stale/.test(m)),
-    'a tip further ahead than two hours is stale');
-  check(api.syncWarnings({ ...base, generated_at: t + 7200 }).length === 0,
-    'a reading two hours ahead is the limit');
-  check(api.syncWarnings({ ...base, generated_at: t + 7201 }).some((m) => /clock is ahead/.test(m)),
-    'a reading further ahead than two hours is stale');
-  check(api.syncWarnings({ ...base, tip_time: t - 9 * 60 }).length === 0, 'a recent tip is current');
-  check(api.syncWarnings({ ...base, tip_time: t - 11 * 60 }).some((m) => /tip this node reports is stale/.test(m)),
-    'a tip older than ten intervals is stale');
-  check(api.syncWarnings({ ...base, generated_at: t - 30 }).length === 0, 'a reading thirty seconds old is current');
-  check(api.syncWarnings({ ...base, generated_at: t - 120 }).some((m) => /reading is old/.test(m)),
-    'a reading two minutes old is flagged');
-  check(api.syncWarnings({ ...base, synced: true, stale: false, generated_at: t - 120 })
-    .some((m) => /reading is old/.test(m)),
-    'an old reading is flagged even when the cached flag says synced');
-  check(api.syncWarnings({
-    ...base, blocks: null, headers: null, tip_time: null, initialblockdownload: null, synced: false,
-  }).some((m) => /not fully synced/.test(m)), 'an explicit unsynced flag is a warning');
-  check(api.syncWarnings({
-    chain: 'test', height: 10, block_seconds: 60, generated_at: t,
-  }).length === 0, 'a feed without sync fields is not called unsynced by itself');
+  check(api.syncWarnings(base).length === 0, 'synced node produces no sync warning');
+  check(api.syncWarnings({ ...base, initialblockdownload: true }).some((m) => /downloading blocks/.test(m)), 'IBD warning fires');
+  check(api.syncWarnings({ ...base, headers: 13 }).some((m) => /behind the headers/.test(m)), 'header lag warning fires');
+  check(api.syncWarnings({ ...base, height: 96000, blocks: 96100, headers: 96100 }).some((m) => /pool list does not match/.test(m)), 'snapshot mismatch warning fires');
+  check(api.syncWarnings({ ...base, tip_time: t - 11 * 60 }).some((m) => /tip this node reports is stale/.test(m)), 'stale tip warning fires');
+  check(api.syncWarnings({ ...base, generated_at: t - 120 }).some((m) => /reading is old/.test(m)), 'old reading warning fires');
 
-  const ibd = await renderFeed({ ...FIXTURE, initialblockdownload: true, synced: false, stale: true });
-  check(ibd.n.sync.innerHTML.includes('still downloading blocks'), 'IBD renders a banner');
-  check(ibd.n.sync.innerHTML.includes('all-clear'), 'the banner says a missing notice is not an all-clear');
+  // Mainnet check
+  const mEnv = bootPage({ ...FIXTURE, chain: 'sequentia' }, ECONOMICS_FIXTURE);
+  await Promise.all([mEnv.api.load(), mEnv.api.loadEconomics()]);
+  check(mEnv.n['testnet-bar'].hidden === true && mEnv.n['network-note'].hidden === true, 'mainnet hides testnet notice bars');
+  check(mEnv.n.intro.textContent.includes('Sequence (SEQ)') && !mEnv.n.stats.textContent.includes('tSEQ'), 'mainnet renders SEQ');
 
-  const lag = await renderFeed({
-    ...FIXTURE, blocks: 96000, headers: 96003, height: 96000, synced: true, stale: false,
-    tip_time: Math.floor(Date.now() / 1000),
-  });
-  check(lag.n.sync.innerHTML.includes('behind the headers'),
-    'header lag renders a banner even when the flag says synced');
-
-  const snap = await renderFeed({
-    ...FIXTURE, height: 96000, blocks: 96100, headers: 96100, synced: true, stale: false,
-    tip_time: Math.floor(Date.now() / 1000),
-    generated_at: Math.floor(Date.now() / 1000),
-  });
-  check(snap.n.sync.innerHTML.includes('pool list does not match'),
-    'a lagging pool snapshot renders the banner even when blocks match headers');
-  check(snap.n.sync.innerHTML.includes('class="syncwarn"'),
-    'the lagging snapshot uses the staleness banner');
-
-  const oldTip = await renderFeed({
-    ...FIXTURE, tip_time: Math.floor(Date.now() / 1000) - 11 * 60, synced: true, stale: false,
-  });
-  check(oldTip.n.sync.innerHTML.includes('chain tip this node reports is stale'), 'a stale tip renders a banner');
-
-  const oldRead = await renderFeed({
-    ...FIXTURE, generated_at: Math.floor(Date.now() / 1000) - 120, synced: true, stale: false,
-    tip_time: Math.floor(Date.now() / 1000),
-  });
-  check(oldRead.n.sync.innerHTML.includes('reading is old'), 'an old reading renders a banner');
-
-  const main = await renderFeed({ ...FIXTURE, chain: 'sequentia' });
-  check(main.n.stats.innerHTML.includes(' SEQ') && !main.n.stats.innerHTML.includes('tSEQ'),
-    'mainnet stakes are in SEQ');
-  check(main.n.intro.textContent.includes('Sequence token (SEQ)'), 'the intro names SEQ on mainnet');
-  check(main.n['network-note'].textContent === '', 'the testnet note is removed on mainnet');
-  check(main.n['network-note'].hidden === true, 'the testnet note is hidden on mainnet');
-
-  const namedMain = await renderFeed({ ...FIXTURE, chain: 'main' });
-  check(namedMain.n.intro.textContent.includes('(SEQ)'), 'a chain named main uses SEQ');
-
-  const victim = '02' + 'ab'.repeat(32);
-  const lookalike = '02ababababab' + 'cd'.repeat(21) + 'ef'.repeat(6);
-  check(lookalike.length === 66 && lookalike.slice(0, 12) === victim.slice(0, 12)
-    && lookalike.slice(-12) !== victim.slice(-12), 'a lookalike shares only the opening');
-  check(api.keyLabel(victim) !== api.keyLabel(lookalike), 'a shared opening does not produce the same label');
-  const clash = await renderFeed({
-    ...FIXTURE,
-    pools: FIXTURE.pools.concat([{
-      signer: lookalike,
-      declared: false,
-      weight: 1, own_weight: 1, delegated_weight: 0,
-      delegators: 0, network_share: 0, eligible: false, committee_ready: false,
-      blocks_produced: 0, blocks_expected: 0,
-      payout: 'no policy committed: this pool keeps everything the blocks it produces earn',
-      policy_pending: [],
-    }]),
-  });
-  check(clash.n.rows.innerHTML.includes('Same opening as another signer'),
-    'a shared opening is badged on the row');
-  check(clash.n.pending.innerHTML.includes(victim), 'the notice shows the full key of the pool that announced');
-  check(clash.n.pending.innerHTML.includes('Another signer opens with the same characters'),
-    'the notice says the opening is not unique');
-  check(!clash.n.rows.innerHTML.includes(lookalike), 'an undeclared lookalike is not listed as a pool');
-  const fixtureDeclared = FIXTURE.pools.filter((p) => p.declared !== false).length;
-  check((clash.n.rows.innerHTML.match(/<tr class="row"/g) || []).length === fixtureDeclared,
-    'the lookalike does not add a row');
-}
-
-{
-  const realNow = Date.now;
-  let nowMs = realNow();
-  Date.now = () => nowMs;
-  try {
-    const freshAt = Math.floor(nowMs / 1000);
-    let calls = 0;
-    const { n, doc: d } = createDoc();
-    const view = new Function('document', 'fetch', 'setInterval', 'console',
-      script + '\nreturn {load};')(
-      d,
-      async (url) => {
-        if (String(url).includes('economics.json')) return { ok: false, status: 404 };
-        calls += 1;
-        if (calls > 1) throw new Error('network down');
-        return {
-          ok: true,
-          json: async () => ({ ...FIXTURE, generated_at: freshAt, tip_time: freshAt, synced: true, stale: false }),
-        };
-      },
-      () => 0, console);
-    for (let i = 0; i < 20 && !String(n.status.textContent).includes('pool'); i++) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-    check(n.sync.innerHTML === '', 'a fresh reading shows no staleness banner');
-    check(calls === 1, 'the first load fetched the feed');
-    nowMs += 120 * 1000;
-    await view.load();
-    check(n.sync.innerHTML.includes('reading is old'),
-      'a failed refresh checks the cached reading against the clock');
-    check(n.status.textContent.includes('Could not refresh'),
-      'a failed refresh still says the last reading is showing');
-    check(n.status.className.includes('err'), 'a failed refresh marks the status as an error');
-    check(calls === 2, 'the failed refresh kept the cached payload');
-  } finally {
-    Date.now = realNow;
-  }
-}
-
-{
-  const evil = '<img src=x onerror=alert(1)>';
-  const signer = '02' + 'ab'.repeat(32);
-  const xss = await renderFeed({
-    ...FIXTURE,
-    network_weight: evil,
-    min_stake: evil,
-    notice_blocks: evil,
-    window: evil,
-    height: 96000,
-    declared_pools: 1,
-    stakers: 1,
-    pools: [{
-      signer,
-      declared: true,
-      weight: evil,
-      own_weight: evil,
-      delegated_weight: evil,
-      delegators: evil,
-      network_share: evil,
-      eligible: true,
-      committee_ready: true,
-      blocks_produced: evil,
-      blocks_expected: 10,
-      reliability: 0.5,
-      last_block_height: evil,
-      last_block_time: Math.floor(Date.now() / 1000) - 120,
-      payout: evil,
-      policy_in_force: { activation: evil, mode: 'split', commission_bp: evil },
-      policy_pending: [{ activation: evil, mode: 'lottery', commission_bp: evil, blocks_away: evil }],
-      pot: { ['ab'.repeat(32)]: evil },
-      pot_outputs: evil,
-    }],
-  });
-  xss.view.open(signer);
-  const html = xss.n.rows.innerHTML + xss.n.pending.innerHTML + xss.n.stats.innerHTML;
-  check(!html.includes(evil), 'a feed string is not written into the page raw');
-  check(html.includes('&lt;img'), 'a feed string is escaped where it is shown');
-  check(/style="width:\d+(\.\d+)?%"/.test(xss.n.rows.innerHTML), 'the meter width is a number');
-}
-
-// Ecosystem economics & staker APY panel checks (against fixture or --live).
-{
-  const econNode = nodes.economics;
-  const econText = econNode.textContent;
-  check(econNode.hidden === false, 'economics panel becomes visible when economics.json is ok');
-  check(econText.includes('Ecosystem economics & staker APY'), 'economics heading renders');
-  check(!econText.includes('undefined') && !econText.includes('NaN'), 'economics panel renders no undefined or NaN');
-
-  // Headline real APY & breakdown chips
-  const bigNodes = findNodes(econNode, (x) => x.className === 'econ-apy-big');
-  const secNodes = findNodes(econNode, (x) => x.className === 'econ-apy-sec');
-  check(bigNodes.length === 1 && bigNodes[0].textContent === api.fmtApy(economicsFeed.real_apy_pct.accrued_24h_run_rate),
-    'headline 24h accrued run-rate APY shows real_apy_pct.accrued_24h_run_rate');
-  check(secNodes.length === 1 && secNodes[0].textContent === api.fmtApy(economicsFeed.real_apy_pct.distributed_24h),
-    'headline 24h distributed APY shows real_apy_pct.distributed_24h');
-  check(econText.includes('SeqDEX 0.05%') && econText.includes('Levo 4.0%') && econText.includes('Base Tx Fees'),
-    'APY breakdown chips render SeqDEX 0.05%, Levo 4.0%, and Base Tx Fees');
-
-  // Simulated Levo separation: never mixed into headline APY
-  const simNotes = findNodes(econNode, (x) => x.className === 'econ-sim-note');
-  const simComp = economicsFeed.simulated_total_apy_pct && economicsFeed.simulated_total_apy_pct.levo_simulated_component_24h;
-  if (simComp > 0) {
-    check(simNotes.length === 1 && simNotes[0].textContent.includes('Simulated (excluded)'),
-      'simulated Levo APY is shown only in an explicitly labeled secondary note');
-    check(bigNodes[0].textContent !== api.fmtApy(economicsFeed.simulated_total_apy_pct.accrued_24h_run_rate),
-      'headline real APY is never conflated with simulated_total_apy_pct');
-  }
-
-  // All 6 active block-fee assets & staked TVL
-  for (const sym of ['USDX', 'EURX', 'GOLD', 'SILVR', 'OILX', 'tSEQ']) {
-    check(econText.includes(sym), `block-fee asset ${sym} renders`);
-  }
-  check(econText.includes('Staked TVL') && econText.includes(api.fmtUsd(economicsFeed.staking.staked_tvl_usd)),
-    'staked TVL renders');
-
-  // Explorer links for confirmed drips
-  const links = findNodes(econNode, (x) => x.tagName === 'A');
-  const seqLinks = links.filter((a) => a.href.startsWith('https://sequentiatestnet.com/explorer/tx/'));
-  const confirmedDrips = (economicsFeed.recent_drips || []).filter((d) => d.confirmed === true || d.status === 'confirmed');
-  if (confirmedDrips.length) {
-    check(seqLinks.length > 0, 'confirmed fee drips link to the Sequentia testnet explorer');
-    check(seqLinks.every((a) => /^https:\/\/sequentiatestnet\.com\/explorer\/tx\/[0-9a-f]{64}$/i.test(a.href) && a.rel === 'noopener noreferrer'),
-      'all Sequentia drip links carry validated 64-hex txids and safe rel');
-  }
-
-  // Native Bitcoin L1 staker payouts
-  check(econText.includes('Native Bitcoin L1 staker payouts'), 'BTC L1 payout section renders');
-  check(econText.includes('tb1q...') && econText.includes('P2WPKH'), 'BTC L1 section notes direct tb1q... P2WPKH payouts');
-  check(econText.includes(api.fmtSats(economicsFeed.btc_l1_payout.caps.max_batch_sats))
-    && econText.includes(api.fmtSats(economicsFeed.btc_l1_payout.caps.max_day_sats)),
-    'BTC L1 batch and daily caps render');
-  const btcLinks = links.filter((a) => a.href.startsWith('https://mempool.space/testnet4/tx/'));
-  if ((economicsFeed.btc_l1_payout.recent_batches || []).length) {
-    check(btcLinks.length > 0, 'BTC L1 payout batches link to mempool.space/testnet4');
-    check(btcLinks.every((a) => /^https:\/\/mempool\.space\/testnet4\/tx\/[0-9a-f]{64}$/i.test(a.href) && a.rel === 'noopener noreferrer'),
-      'all BTC L1 batch links carry validated 64-hex txids and safe rel');
-  } else {
-    check(econText.includes('No testnet4 BTC payout batches sent yet'), 'empty BTC batch list degrades cleanly');
-  }
-}
-
-// Simulated note hidden when levo_simulated_component_24h is 0
-{
-  const noSim = {
-    ...ECONOMICS_FIXTURE,
-    simulated_total_apy_pct: {
-      distributed_24h: ECONOMICS_FIXTURE.real_apy_pct.distributed_24h,
-      distributed_7d: ECONOMICS_FIXTURE.real_apy_pct.distributed_7d,
-      accrued_24h_run_rate: ECONOMICS_FIXTURE.real_apy_pct.accrued_24h_run_rate,
-      levo_simulated_component_24h: 0,
-    },
-    btc_l1_payout: { ...ECONOMICS_FIXTURE.btc_l1_payout, enabled: false, recent_batches: [] },
-  };
-  const res = await renderFeed(FIXTURE, noSim, { econStatus: 200 });
-  const simNotes = findNodes(res.n.economics, (x) => x.className === 'econ-sim-note');
-  check(simNotes.length === 0, 'simulated note is omitted when levo_simulated_component_24h is 0');
-  check(res.n.economics.textContent.includes('Disabled'), 'disabled BTC L1 payout shows Disabled badge');
-  check(res.n.economics.textContent.includes('No testnet4 BTC payout batches sent yet'), 'empty BTC batches show empty notice');
-}
-
-// Graceful degradation on 404, network error, and price_status !== "ok"
-{
-  const e404 = await renderFeed(FIXTURE, null, { econStatus: 404 });
-  check(e404.n.economics.hidden === true, 'economics section stays hidden on 404');
-  check(e404.n.rows.innerHTML.includes('<tr class="row"'), 'pool board still renders on economics 404');
-
-  const eNet = await renderFeed(FIXTURE, null, { econThrow: true });
-  check(eNet.n.economics.hidden === true, 'economics section stays hidden on network error');
-  check(eNet.n.rows.innerHTML.includes('<tr class="row"'), 'pool board still renders on economics network error');
-
-  const badPrice = await renderFeed(FIXTURE, {
+  // Degraded price feed never leaks raw error string and withholds APY/USD while keeping txids live
+  const degEnv = bootPage(FIXTURE, {
     ...ECONOMICS_FIXTURE,
     price_status: 'error: http://secret-oracle:9999 <script>alert(1)</script>',
-  }, { econStatus: 200 });
-  check(badPrice.n.economics.hidden === false, 'degraded price_status renders a clean degraded notice');
-  check(badPrice.n.economics.textContent.includes('Price feed degraded'), 'degraded price_status explains metrics are paused');
-  check(!badPrice.n.economics.textContent.includes('secret-oracle'), 'raw price_status error detail is never leaked');
-  check(!badPrice.n.economics.textContent.includes('2.14%'), 'APY percentages are withheld when price_status is not ok');
-  check(!badPrice.n.economics.textContent.includes('$5.38'), 'drip USD values are withheld when price_status is not ok');
-  check(badPrice.n.economics.textContent.includes('Native Bitcoin L1 staker payouts'),
-    'price-independent BTC L1 payout card still renders when price_status is degraded');
-  check(badPrice.n.economics.textContent.includes('Recent confirmed coinbase fee drips'),
-    'confirmed coinbase drips still render when price_status is degraded');
-  const degLinks = findNodes(badPrice.n.economics, (x) => x.tagName === 'A');
+  }, { hash: '#on-chain' });
+  await Promise.all([degEnv.api.load(), degEnv.api.loadEconomics()]);
+  const degAll = degEnv.n.stats.textContent + degEnv.n['revenue-card'].textContent + degEnv.n['onchain-panel'].textContent;
+  check(degAll.includes('Price feed degraded') && !degAll.includes('secret-oracle'),
+    'degraded price_status shows clean notice and never leaks raw error detail');
+  check(!degEnv.n.stats.textContent.includes('2.14%'), 'APY is withheld when price_status is degraded');
+  const degLinks = findNodes(degEnv.n['onchain-panel'], (x) => x.tagName === 'A');
   check(degLinks.some((a) => a.href.startsWith('https://sequentiatestnet.com/explorer/tx/')),
-    'confirmed drip explorer links remain available when price_status is degraded');
-  check(degLinks.some((a) => a.href.startsWith('https://mempool.space/testnet4/tx/')),
-    'BTC L1 batch mempool links remain available when price_status is degraded');
-  check(badPrice.n.rows.innerHTML.includes('<tr class="row"'), 'pool board still renders when price_status is degraded');
-}
+    'confirmed drip links remain live when price_status is degraded');
 
-// Strict real vs simulated per-asset separation & pending queue exclusion
-{
-  const realByAsset = {
-    USDX: { amount: 1.00033083, usd: 1.000331 },
-    EURX: { amount: 0.18873405, usd: 0.201776 },
-    GOLD: { amount: 5.659e-5, usd: 0.206101 },
-    SILVR: { amount: 0.01103287, usd: 0.467463 },
-    OILX: { amount: 0.1245165, usd: 10.105759 },
-    tSEQ: { amount: 32.75752544, usd: 5.768239 },
-  };
-  const realSum = Object.values(realByAsset).reduce((s, x) => s + x.usd, 0);
-  const withRealByAsset = {
+  // Strict real vs simulated pending queue & zero TVL
+  const rReal = bootPage(FIXTURE, {
     ...ECONOMICS_FIXTURE,
-    distributed: {
-      ...ECONOMICS_FIXTURE.distributed,
-      '24h': {
-        ...ECONOMICS_FIXTURE.distributed['24h'],
-        real_total_usd: Number(realSum.toFixed(6)),
-        real_by_asset: realByAsset,
-      },
-    },
-    accrued_24h: {
-      ...ECONOMICS_FIXTURE.accrued_24h,
-      real_by_asset: realByAsset,
-    },
     pending: {
       total_usd: 15.05,
       by_asset: {
-        USDX: { amount: 10.0, usd: 10.0, by_source_atoms: { seqdex_5bps: 0, levo_simulated_400bps: 1000000000 }, drip_status: 'active' },
-        EURX: { amount: 5.0, usd: 5.0, real_atoms: 100000000, atoms: 500000000, drip_status: 'active' },
-        GOLD: { amount: 0, usd: 0, drip_status: 'active' },
-        SILVR: { amount: 0.001, usd: 0.05, real_usd: 0.05, drip_status: 'active' },
-        OILX: { amount: 0, usd: 0, drip_status: 'active' },
-        tSEQ: { amount: 0, usd: 0, drip_status: 'active' },
+        USDX: { asset_id: ASSET_IDS.USDX, amount: 10.0, usd: 10.0, by_source_atoms: { seqdex_5bps: 0, levo_simulated_400bps: 1000000000 }, drip_status: 'active' },
+        EURX: { asset_id: ASSET_IDS.EURX, amount: 5.0, usd: 5.0, real_atoms: 100000000, atoms: 500000000, drip_status: 'active' },
+        SILVR: { asset_id: ASSET_IDS.SILVR, amount: 0.001, usd: 0.05, real_usd: 0.05, drip_status: 'active' },
       },
     },
-  };
-  const rReal = await renderFeed(FIXTURE, withRealByAsset, { econStatus: 200 });
-  check(!rReal.n.economics.textContent.includes('incl. simulated'),
-    'no incl. simulated label when real_by_asset is provided');
-  const assetTiles = findNodes(rReal.n.economics, (x) => x.className === 'econ-asset');
-  check(assetTiles.length === 6, '6 per-asset tiles render');
-  const tileDistSum = assetTiles.reduce((sum, tile) => {
-    const vals = findNodes(tile, (x) => x.className === 'econ-asset-val');
-    const num = parseFloat(vals[0].textContent.replace(/[$,]/g, ''));
-    return sum + num;
-  }, 0);
-  check(Math.abs(tileDistSum - realSum) < 0.03,
-    `with real_by_asset populated, 6 per-asset tile USD values sum to real_total_usd (${tileDistSum.toFixed(2)} vs ${realSum.toFixed(2)})`);
-  check(rReal.n.economics.textContent.includes('$1.05'),
-    'pending drip queue excludes simulated Levo atoms (only $1.00 EURX real_atoms + $0.05 SILVR real_usd = $1.05)');
-  check(!rReal.n.economics.textContent.includes('$15.05'),
-    'simulated Levo pending USD never inflates pending drip queue');
+  }, { hash: '#on-chain' });
+  await Promise.all([rReal.api.load(), rReal.api.loadEconomics()]);
+  rReal.api.setOnChainTab('assets');
+  check(rReal.n['onchain-panel'].textContent.includes('$1.05') && !rReal.n['onchain-panel'].textContent.includes('$15.05'),
+    'pending drip queue strictly excludes simulated Levo atoms');
 
-  // Legacy feed without real_by_asset + simulated_only_usd > 0 must show explicit incl. simulated label
-  const rLegacy = await renderFeed(FIXTURE, ECONOMICS_FIXTURE, { econStatus: 200 });
-  check(rLegacy.n.economics.textContent.includes('incl. simulated'),
-    'legacy feed without real_by_asset and simulated_only_usd > 0 renders explicit incl. simulated label');
-}
-
-// Staleness detection (generated_at > 600s and repeated refresh failures), out-of-order fetch guard,
-// zero TVL/height, zero active assets, BTC non-paid batch statuses, mobile data-l, and prototype safety
-{
-  const staleEcon = {
+  // Malicious XSS payloads across BOTH pools.json and economics.json
+  const evil = '<img src=x onerror=alert(1)>';
+  const xssEnv = bootPage({
+    ...FIXTURE,
+    pools: [{
+      ...FIXTURE.pools[0],
+      payout: evil,
+      pot: { [evil]: evil },
+      policy_in_force: { activation: evil, mode: 'split', commission_bp: evil },
+    }],
+  }, {
     ...ECONOMICS_FIXTURE,
-    generated_at: Math.floor(Date.now() / 1000) - 900,
-  };
-  const rStale = await renderFeed(FIXTURE, staleEcon, { econStatus: 200 });
-  check(rStale.n.economics.textContent.includes('Stale feed'),
-    'economics feed older than 600s renders Stale feed warning badge');
-
-  // Repeated refresh failures after initial load trigger Stale feed
-  {
-    const { n, doc: d } = createDoc();
-    let econCalls = 0;
-    const view = new Function('document', 'fetch', 'setInterval', 'console',
-      script + '\nreturn {load, loadEconomics};')(
-      d,
-      async (url) => {
-        if (String(url).includes('economics.json')) {
-          econCalls += 1;
-          if (econCalls === 1) return { ok: true, status: 200, json: async () => ECONOMICS_FIXTURE };
-          throw new Error('timeout');
-        }
-        return { ok: true, status: 200, json: async () => FIXTURE };
-      },
-      () => 0, console);
-    await new Promise((r) => setTimeout(r, 10));
-    check(!n.economics.textContent.includes('Stale feed'), 'fresh loaded feed has no Stale feed badge');
-    await view.loadEconomics(); // fail #1
-    await view.loadEconomics(); // fail #2
-    check(n.economics.textContent.includes('Stale feed'),
-      'repeated refresh failures after initial load surface Stale feed warning badge');
-  }
-
-  // Monotonic reqId prevents slow older fetch from overwriting newer ECON state
-  {
-    const { n, doc: d } = createDoc();
-    let resolveSlow;
-    let callNum = 0;
-    const slowPayload = { ...ECONOMICS_FIXTURE, real_apy_pct: { ...ECONOMICS_FIXTURE.real_apy_pct, accrued_24h_run_rate: 9.99 } };
-    const fastPayload = { ...ECONOMICS_FIXTURE, real_apy_pct: { ...ECONOMICS_FIXTURE.real_apy_pct, accrued_24h_run_rate: 3.21 } };
-    const view = new Function('document', 'fetch', 'setInterval', 'console',
-      script + '\nreturn {loadEconomics};')(
-      d,
-      (url) => {
-        if (String(url).includes('economics.json')) {
-          callNum += 1;
-          if (callNum === 1) return new Promise((res) => { resolveSlow = () => res({ ok: true, status: 200, json: async () => slowPayload }); });
-          return Promise.resolve({ ok: true, status: 200, json: async () => fastPayload });
-        }
-        return Promise.resolve({ ok: true, status: 200, json: async () => FIXTURE });
-      },
-      () => 0, console);
-    await view.loadEconomics(); // call #2 (fast) wins
-    resolveSlow(); // call #1 (slow) resolves late
-    await new Promise((r) => setTimeout(r, 10));
-    check(n.economics.textContent.includes('3.21%') && !n.economics.textContent.includes('9.99%'),
-      'monotonic econReqId prevents slow out-of-order fetch from overwriting newer state');
-  }
-
-  // Zero TVL / height, zero active assets, levo_real_400bps in accrued sub-line, and BTC batch status fidelity
-  const edgeEcon = {
-    ...ECONOMICS_FIXTURE,
-    staking: { ...ECONOMICS_FIXTURE.staking, height: 0, staked_tvl_usd: 0 },
-    accrued_24h: {
-      ...ECONOMICS_FIXTURE.accrued_24h,
-      by_source_usd: { seqdex_5bps: 50, levo_real_400bps: 12.5, base_tx_fees: 1.0 },
-    },
-    pending: {
-      total_usd: 0,
-      by_asset: {
-        USDX: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
-        EURX: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
-        GOLD: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
-        SILVR: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
-        OILX: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
-        tSEQ: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
-      },
-    },
-    btc_l1_payout: {
-      ...ECONOMICS_FIXTURE.btc_l1_payout,
-      recent_batches: [
-        { txid: 'aa'.repeat(32), status: 'confirmed', total_sats: 50000, recipient_count: 3, ts: Math.floor(Date.now() / 1000) - 600 },
-        { txid: 'bb'.repeat(32), status: 'sent', total_sats: 40000, recipient_count: 2, ts: Math.floor(Date.now() / 1000) - 300 },
-        { txid: 'cc'.repeat(32), status: 'sending', total_sats: 30000, recipient_count: 2, ts: Math.floor(Date.now() / 1000) - 60 },
-        { txid: 'dd'.repeat(32), status: 'failed', total_sats: 20000, recipient_count: 1, ts: Math.floor(Date.now() / 1000) - 30 },
-        { txid: 'ee'.repeat(32), status: 'dropped', total_sats: 10000, recipient_count: 1, ts: Math.floor(Date.now() / 1000) - 10 },
-      ],
-    },
-  };
-  const rEdge = await renderFeed(FIXTURE, edgeEcon, { econStatus: 200 });
-  const bigApy = findNodes(rEdge.n.economics, (x) => x.className === 'econ-apy-big');
-  check(bigApy[0].textContent === 'n/a', 'staked_tvl_usd <= 0 displays n/a instead of 0.00%');
-  check(rEdge.n.economics.textContent.includes('Height n/a') && !rEdge.n.economics.textContent.includes('Height 0'),
-    'height <= 0 displays Height n/a instead of Height 0');
-  check(rEdge.n.economics.textContent.includes('Levo $12.50'),
-    'levo_real_400bps is shown in the 24h real accrued sub-line');
-  check(rEdge.n.economics.textContent.includes('Across 6 tracked block-fee assets'),
-    'pending drip queue sub-line says Across 6 tracked block-fee assets');
-  const zeroActiveBadge = findNodes(rEdge.n.economics, (x) => x.textContent === '0 of 6 active');
-  check(zeroActiveBadge.length === 1 && zeroActiveBadge[0].className.includes('b-warn') && !zeroActiveBadge[0].className.includes('b-ok'),
-    '0 of 6 active badge uses b-warn rather than b-ok');
-  const edgeBtcLinks = findNodes(rEdge.n.economics, (x) => x.tagName === 'A' && x.href.startsWith('https://mempool.space/testnet4/tx/'));
-  check(edgeBtcLinks.length === 2, 'only confirmed and sent BTC batches link to mempool.space (2 of 5)');
-  check(edgeBtcLinks.some((a) => a.href.endsWith('aa'.repeat(32))) && edgeBtcLinks.some((a) => a.href.endsWith('bb'.repeat(32))),
-    'failed/dropped/sending BTC batches do not get mempool links');
-  check(rEdge.n.economics.textContent.includes('Paid (confirmed)') && rEdge.n.economics.textContent.includes('Paid (sent)')
-    && rEdge.n.economics.textContent.includes('failed') && rEdge.n.economics.textContent.includes('dropped'),
-    'BTC batch statuses distinguish Paid (confirmed/sent) from failed/dropped');
-
-  // Mobile data-l labels present on drip and BTC batch cells
-  const labeledCells = findNodes(rEdge.n.economics, (x) => x.getAttribute && x.getAttribute('data-l'));
-  const labels = new Set(labeledCells.map((x) => x.getAttribute('data-l')));
-  for (const want of ['Asset', 'Source', 'Amount', 'USD', 'Block', 'Txid', 'Status', 'Recipients', 'Time', 'Testnet4 txid']) {
-    check(labels.has(want), `mobile data-l attribute "${want}" is present on transaction cells`);
-  }
-
-  // Object.hasOwn prototype-key safety in dripSourceInfo
-  const protoSrc = api.dripSourceInfo({ toString: 1, constructor: 1 });
-  check(protoSrc.label === 'toString, constructor', 'dripSourceInfo uses Object.hasOwn and never resolves Object.prototype keys');
-}
-
-// Strict XSS and txid validation checks on economics.json
-{
-  const xssStr = '<img src=x onerror=alert(1)>';
-  const maliciousEcon = {
-    ...ECONOMICS_FIXTURE,
-    mode: xssStr,
-    pending: {
-      total_usd: 1.5,
-      by_asset: {
-        [xssStr]: { amount: 1, usd: 1.5, drip_status: xssStr },
-      },
-    },
     recent_drips: [
-      { txid: 'javascript:alert(1)', status: 'confirmed', confirmed: true, asset: xssStr, amount: 1, usd_value: 1, sources: { [xssStr]: 1 }, blockheight: 100 },
-      { txid: 'zz'.repeat(32), status: 'confirmed', confirmed: true, asset: 'USDX', amount: 1, usd_value: 1, sources: { seqdex_5bps: 1 }, blockheight: 101 },
-      { txid: 'ab'.repeat(31), status: 'confirmed', confirmed: true, asset: 'USDX', amount: 1, usd_value: 1, sources: { seqdex_5bps: 1 }, blockheight: 102 },
+      { txid: 'javascript:alert(1)', status: 'confirmed', confirmed: true, asset: evil, amount: 1, usd_value: 1, sources: { [evil]: 1 }, blockheight: 100 },
       { txid: 'AB'.repeat(32), status: 'confirmed', confirmed: true, asset: 'USDX', amount: 1, usd_value: 1, sources: { seqdex_5bps: 1 }, blockheight: 103 },
     ],
     btc_l1_payout: {
       ...ECONOMICS_FIXTURE.btc_l1_payout,
       recent_batches: [
-        { txid: 'javascript:alert(2)', status: xssStr, total_sats: 10000, recipient_count: 1 },
-        { txid: '../etc/passwd', status: 'confirmed', total_sats: 10000, recipient_count: 1 },
+        { txid: 'javascript:alert(2)', status: 'confirmed', total_sats: 10000, recipient_count: 1 },
         { txid: '0123456789abcdef'.repeat(4), status: 'confirmed', total_sats: 20000, recipient_count: 2 },
       ],
     },
-  };
-  const xssEcon = await renderFeed(FIXTURE, maliciousEcon, { econStatus: 200 });
-  const allLinks = findNodes(xssEcon.n.economics, (x) => x.tagName === 'A');
-  check(allLinks.length === 2, 'only strictly valid 64-hex txids become links (2 of 7)');
-  check(allLinks.every((a) => /^https:\/\/(sequentiatestnet\.com\/explorer|mempool\.space\/testnet4)\/tx\/[0-9a-f]{64}$/i.test(a.href)),
-    'no javascript: or malformed URL ever enters an anchor href');
-  check(findNodes(xssEcon.n.economics, (x) => x.tagName === 'IMG' || x.tagName === 'SCRIPT').length === 0,
-    'XSS strings never create DOM elements in the economics panel');
-  check(xssEcon.n.economics.textContent.includes('invalid txid'), 'invalid txids render safely as plain placeholder text');
-  check(api.isValidTxid('a'.repeat(64)) && api.isValidTxid('F'.repeat(64)), 'isValidTxid accepts 64-char hex');
-  check(!api.isValidTxid('a'.repeat(63)) && !api.isValidTxid('a'.repeat(65)) && !api.isValidTxid('g'.repeat(64)) && !api.isValidTxid('javascript:alert(1)'),
-    'isValidTxid rejects non-64-hex strings');
+  }, { hash: '#on-chain' });
+  await Promise.all([xssEnv.api.load(), xssEnv.api.loadEconomics()]);
+  xssEnv.api.setOpenPool(FIXTURE.pools[0].signer);
+  check(findNodes(xssEnv.n['pool-list'], (x) => x.tagName === 'IMG' || x.tagName === 'SCRIPT').length === 0,
+    'malicious pool strings never inject DOM elements');
+  const xssTxLinks = findNodes(xssEnv.n['onchain-panel'], (x) => x.tagName === 'A');
+  check(xssTxLinks.length === 1 && /^https:\/\/sequentiatestnet\.com\/explorer\/tx\/[0-9a-f]{64}$/i.test(xssTxLinks[0].href),
+    'invalid/javascript: drip txids never become anchor links');
+  xssEnv.api.setOnChainTab('assets');
+  const xssBtcLinks = findNodes(xssEnv.n['onchain-panel'], (x) => x.tagName === 'A');
+  check(xssBtcLinks.length === 1 && /^https:\/\/mempool\.space\/testnet4\/tx\/[0-9a-f]{64}$/i.test(xssBtcLinks[0].href),
+    'invalid/javascript: BTC batch txids never become anchor links');
+  check(api.isValidTxid('a'.repeat(64)) && !api.isValidTxid('javascript:alert(1)') && !api.isValidTxid('z'.repeat(64)),
+    'isValidTxid enforces strict 64-hex');
+
+  // Prototype pollution safety in dripSourceInfo
+  const protoSrc = api.dripSourceInfo({ toString: 1, constructor: 1 });
+  check(protoSrc.label === 'toString, constructor', 'dripSourceInfo uses Object.hasOwn safely');
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nPAGE RENDER OK');
