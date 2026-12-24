@@ -17,6 +17,7 @@ import { execFileSync } from 'child_process';
 const HERE = new URL('.', import.meta.url).pathname;
 const LIVE = process.argv.includes('--live');
 const FEED_URL = 'https://sequentiatestnet.com/pools/pools.json';
+const ECON_URL = 'https://sequentiatestnet.com/pools/economics.json';
 
 /// A feed shaped exactly like the node's listpools answer, exercising the cases
 /// that have caught bugs: a pool with an announced change, one that has
@@ -114,32 +115,246 @@ const feed = LIVE
   ? JSON.parse(execFileSync('curl', ['-sf', FEED_URL], { encoding: 'utf8', maxBuffer: 32 << 20 }))
   : FIXTURE;
 
+const ECONOMICS_FIXTURE = {
+  generated_at: Math.floor(Date.now() / 1000) - 30,
+  started_at: Math.floor(Date.now() / 1000) - 7200,
+  mode: 'multi-asset-block-fee-drip',
+  price_status: 'ok',
+  staking: {
+    height: 267126,
+    total_staked_tseq: 7855237.30779724,
+    declared_pools: 2,
+    stakers: 31,
+    tseq_price_usd: 0.175472,
+    staked_tvl_usd: 1378371.36,
+  },
+  real_apy_pct: {
+    distributed_24h: 0.47,
+    distributed_7d: 0.0671,
+    accrued_24h_run_rate: 2.1361,
+    breakdown_24h: {
+      seqdex_5bps: 2.1092,
+      levo_real_400bps: 0.0,
+      base_tx_fees: 0.0269,
+    },
+  },
+  simulated_total_apy_pct: {
+    distributed_24h: 0.7348,
+    distributed_7d: 0.105,
+    accrued_24h_run_rate: 2.4009,
+    levo_simulated_component_24h: 0.2648,
+  },
+  distributed: {
+    '24h': {
+      real_total_usd: 17.749669,
+      simulated_only_usd: 10.0,
+      simulated_total_usd: 27.749669,
+      by_source_usd: { seqdex_5bps: 16.734564, levo_real_400bps: 0.0, levo_simulated_400bps: 10.0, base_tx_fees: 1.015105 },
+      by_asset: {
+        USDX: { amount: 11.00033083, usd: 11.000331 },
+        EURX: { amount: 0.18873405, usd: 0.201776 },
+        GOLD: { amount: 5.659e-5, usd: 0.206101 },
+        SILVR: { amount: 0.01103287, usd: 0.467463 },
+        OILX: { amount: 0.1245165, usd: 10.105759 },
+        tSEQ: { amount: 32.75752544, usd: 5.748017 },
+      },
+    },
+    '7d': { real_total_usd: 17.749669, simulated_only_usd: 10.0, simulated_total_usd: 27.749669 },
+  },
+  accrued_24h: {
+    real_total_usd: 80.66784,
+    simulated_only_usd: 10.0,
+    simulated_total_usd: 90.66784,
+    by_source_usd: { seqdex_5bps: 79.652736, levo_real_400bps: 0.0, levo_simulated_400bps: 10.0, base_tx_fees: 1.015105 },
+    by_asset: {
+      USDX: { amount: 11.00033083, usd: 11.000331 },
+      EURX: { amount: 15.91380391, usd: 17.013448 },
+      GOLD: { amount: 0.00169398, usd: 6.169475 },
+      SILVR: { amount: 0.18101098, usd: 7.669435 },
+      OILX: { amount: 0.29915355, usd: 24.279302 },
+      tSEQ: { amount: 140.24231938, usd: 24.60855 },
+    },
+  },
+  pending: {
+    total_usd: 0.028746,
+    by_asset: {
+      USDX: { amount: 0.0, usd: 0.0, drip_status: 'active' },
+      EURX: { amount: 0.0, usd: 0.0, drip_status: 'active' },
+      GOLD: { amount: 0.0, usd: 0.0, drip_status: 'active' },
+      SILVR: { amount: 0.00067844, usd: 0.028746, drip_status: 'active' },
+      OILX: { amount: 0.0, usd: 0.0, drip_status: 'active' },
+      tSEQ: { amount: 0.0, usd: 0.0, drip_status: 'active' },
+    },
+  },
+  btc_l1_payout: {
+    enabled: true,
+    wallet: 'staker-fee-btc',
+    pending_sats: 12500,
+    unpayable_sats: 0,
+    rollover_recipients: 3,
+    rollover_sats: 9400,
+    all_time_paid_sats: 250000,
+    all_time_fee_sats: 1850,
+    caps: {
+      max_batch_sats: 2000000,
+      max_day_sats: 5000000,
+      max_batch_fee_sats: 250000,
+      min_recipient_sats: 5000,
+      used_24h_sats: 125000,
+    },
+    recent_batches: [
+      {
+        txid: 'a1'.repeat(32),
+        status: 'confirmed',
+        total_sats: 125000,
+        fee_sats: 920,
+        recipient_count: 5,
+        ts: Math.floor(Date.now() / 1000) - 1800,
+        blockheight: 82100,
+      },
+    ],
+  },
+  recent_drips: [
+    {
+      txid: 'b76433d2321a9e301522365caa1ca1039e57e60096b730ed4d0eadbbcdf5e69e',
+      status: 'confirmed',
+      asset: 'tSEQ',
+      amount: 30.64377239,
+      usd_value: 5.375177,
+      sources: { seqdex_5bps: 5.375177 },
+      ts: Math.floor(Date.now() / 1000) - 300,
+      blockheight: 267123,
+      confirmed: true,
+    },
+    {
+      txid: '38a33d0d6e245b0624ded16f157f649fed3c4d4c5f1c86edafb7ff9d86cfe6ae',
+      status: 'confirmed',
+      asset: 'USDX',
+      amount: 10.0,
+      usd_value: 10.0,
+      sources: { levo_simulated_400bps: 10.0 },
+      ts: Math.floor(Date.now() / 1000) - 3600,
+      blockheight: 267012,
+      confirmed: true,
+    },
+  ],
+};
+
+const economicsFeed = LIVE
+  ? JSON.parse(execFileSync('curl', ['-sf', ECON_URL], { encoding: 'utf8', maxBuffer: 32 << 20 }))
+  : ECONOMICS_FIXTURE;
+
 const page = fs.readFileSync(HERE + 'index.html', 'utf8');
 const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-// A DOM just real enough for the page's own render path.
-const nodes = {};
-const mk = (id) => (nodes[id] = { id, innerHTML: '', textContent: '', className: '', querySelectorAll: () => [] });
-['stats', 'pending', 'rows', 'status', 'tbl'].forEach(mk);
-const doc = { getElementById: (id) => nodes[id] || mk(id), querySelectorAll: () => [] };
-
-const api = new Function('document', 'fetch', 'setInterval', 'console',
-  script + '\nreturn {render, load, keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, policyLine, ago, blocksSpan, production,' +
-  ' open: (k) => { OPEN = k; render(); }};')(
-  doc, async () => ({ ok: true, json: async () => feed }), () => 0, console);
-
-function renderFeed(feed) {
-  const n = {};
-  const make = (id) => (n[id] = { id, innerHTML: '', textContent: '', className: '', hidden: false, querySelectorAll: () => [] });
-  ['stats', 'pending', 'rows', 'status', 'sync', 'intro', 'network-note', 'tbl'].forEach(make);
-  const view = new Function('document', 'fetch', 'setInterval', 'console',
-    script + '\nreturn {load, open: (k) => { OPEN = k; render(); }};')(
-    { getElementById: (id) => n[id] || make(id), querySelectorAll: () => [] },
-    async () => ({ ok: true, json: async () => feed }), () => 0, console);
-  return view.load().then(() => ({ n, view }));
+// Minimal DOM tree supporting both the pool table (innerHTML) and the
+// economics panel (strict DOM nodes via createElement/textContent, never innerHTML).
+function makeNode(tag, { forbidInnerHTML = false } = {}) {
+  const attrs = {};
+  const node = {
+    tagName: tag.toUpperCase(),
+    id: '',
+    className: '',
+    hidden: false,
+    href: '',
+    target: '',
+    rel: '',
+    title: '',
+    attrs,
+    children: [],
+    _text: '',
+    _innerHTML: '',
+    querySelectorAll: () => [],
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    replaceChildren(...items) {
+      this.children = [];
+      this._text = '';
+      for (const item of items) this.children.push(item);
+    },
+  };
+  Object.defineProperty(node, 'textContent', {
+    get() {
+      if (this.children.length) return this.children.map((c) => c.textContent).join('');
+      return this._text;
+    },
+    set(v) {
+      this.children = [];
+      this._text = String(v ?? '');
+    },
+  });
+  Object.defineProperty(node, 'innerHTML', {
+    get() { return this._innerHTML; },
+    set(v) {
+      if (forbidInnerHTML) throw new Error('innerHTML is forbidden on #' + this.id);
+      this._innerHTML = String(v ?? '');
+    },
+  });
+  return node;
 }
 
-await api.load();
+function findNodes(root, pred, acc = []) {
+  if (!root || typeof root !== 'object') return acc;
+  if (pred(root)) acc.push(root);
+  for (const c of root.children || []) findNodes(c, pred, acc);
+  return acc;
+}
+
+function createDoc() {
+  const n = {};
+  const get = (id) => {
+    if (!n[id]) {
+      const node = makeNode(id === 'economics' ? 'section' : 'div', { forbidInnerHTML: id === 'economics' });
+      node.id = id;
+      if (id === 'economics') node.hidden = true;
+      n[id] = node;
+    }
+    return n[id];
+  };
+  ['stats', 'pending', 'rows', 'status', 'sync', 'intro', 'network-note', 'tbl', 'notice-inline', 'window-inline', 'economics'].forEach(get);
+  const doc = {
+    getElementById: get,
+    querySelectorAll: () => [],
+    createElement: (tag) => makeNode(tag),
+    createTextNode: (text) => {
+      const t = makeNode('#text');
+      t.textContent = text;
+      return t;
+    },
+  };
+  return { n, doc };
+}
+
+function routedFetch(poolPayload, econPayload, { econStatus = 200, econThrow = false } = {}) {
+  return async (url) => {
+    if (String(url).includes('economics.json')) {
+      if (econThrow) throw new Error('economics offline');
+      if (econStatus !== 200 || econPayload === null) return { ok: false, status: econStatus };
+      return { ok: true, status: 200, json: async () => econPayload };
+    }
+    return { ok: true, status: 200, json: async () => poolPayload };
+  };
+}
+
+const { n: nodes, doc } = createDoc();
+const api = new Function('document', 'fetch', 'setInterval', 'console',
+  script + '\nreturn {render, load, loadEconomics, renderEconomics, isValidTxid, fmtApy, fmtUsd, fmtSats, pendingRealUsd, dripSourceInfo, isEconStale, keyLabel, tickerOf, isMainnet, syncWarnings, whenBinds, seq, pct, policyLine, ago, blocksSpan, production,' +
+  ' open: (k) => { OPEN = k; render(); }};')(
+  doc, routedFetch(feed, economicsFeed), () => 0, console);
+
+function renderFeed(feedPayload, econPayload = null, econOpts = { econStatus: 404 }) {
+  const { n, doc: d } = createDoc();
+  const view = new Function('document', 'fetch', 'setInterval', 'console',
+    script + '\nreturn {load, loadEconomics, open: (k) => { OPEN = k; render(); }};')(
+    d, routedFetch(feedPayload, econPayload, econOpts), () => 0, console);
+  return Promise.all([view.load(), view.loadEconomics()]).then(() => ({ n, view }));
+}
+
+await Promise.all([api.load(), api.loadEconomics()]);
 
 const rows = nodes.rows.innerHTML;
 const stats = nodes.stats.innerHTML;
@@ -462,15 +677,12 @@ check(api.seq(277499999990000) === '2.77M', 'seq() abbreviates millions');
   try {
     const freshAt = Math.floor(nowMs / 1000);
     let calls = 0;
-    const n = {};
-    const make = (id) => (n[id] = {
-      id, innerHTML: '', textContent: '', className: '', hidden: false, querySelectorAll: () => [],
-    });
-    ['stats', 'pending', 'rows', 'status', 'sync', 'intro', 'network-note', 'tbl', 'notice-inline', 'window-inline'].forEach(make);
+    const { n, doc: d } = createDoc();
     const view = new Function('document', 'fetch', 'setInterval', 'console',
       script + '\nreturn {load};')(
-      { getElementById: (id) => n[id] || make(id), querySelectorAll: () => [] },
-      async () => {
+      d,
+      async (url) => {
+        if (String(url).includes('economics.json')) return { ok: false, status: 404 };
         calls += 1;
         if (calls > 1) throw new Error('network down');
         return {
@@ -536,6 +748,340 @@ check(api.seq(277499999990000) === '2.77M', 'seq() abbreviates millions');
   check(!html.includes(evil), 'a feed string is not written into the page raw');
   check(html.includes('&lt;img'), 'a feed string is escaped where it is shown');
   check(/style="width:\d+(\.\d+)?%"/.test(xss.n.rows.innerHTML), 'the meter width is a number');
+}
+
+// Ecosystem economics & staker APY panel checks (against fixture or --live).
+{
+  const econNode = nodes.economics;
+  const econText = econNode.textContent;
+  check(econNode.hidden === false, 'economics panel becomes visible when economics.json is ok');
+  check(econText.includes('Ecosystem economics & staker APY'), 'economics heading renders');
+  check(!econText.includes('undefined') && !econText.includes('NaN'), 'economics panel renders no undefined or NaN');
+
+  // Headline real APY & breakdown chips
+  const bigNodes = findNodes(econNode, (x) => x.className === 'econ-apy-big');
+  const secNodes = findNodes(econNode, (x) => x.className === 'econ-apy-sec');
+  check(bigNodes.length === 1 && bigNodes[0].textContent === api.fmtApy(economicsFeed.real_apy_pct.accrued_24h_run_rate),
+    'headline 24h accrued run-rate APY shows real_apy_pct.accrued_24h_run_rate');
+  check(secNodes.length === 1 && secNodes[0].textContent === api.fmtApy(economicsFeed.real_apy_pct.distributed_24h),
+    'headline 24h distributed APY shows real_apy_pct.distributed_24h');
+  check(econText.includes('SeqDEX 0.05%') && econText.includes('Levo 4.0%') && econText.includes('Base Tx Fees'),
+    'APY breakdown chips render SeqDEX 0.05%, Levo 4.0%, and Base Tx Fees');
+
+  // Simulated Levo separation: never mixed into headline APY
+  const simNotes = findNodes(econNode, (x) => x.className === 'econ-sim-note');
+  const simComp = economicsFeed.simulated_total_apy_pct && economicsFeed.simulated_total_apy_pct.levo_simulated_component_24h;
+  if (simComp > 0) {
+    check(simNotes.length === 1 && simNotes[0].textContent.includes('Simulated (excluded)'),
+      'simulated Levo APY is shown only in an explicitly labeled secondary note');
+    check(bigNodes[0].textContent !== api.fmtApy(economicsFeed.simulated_total_apy_pct.accrued_24h_run_rate),
+      'headline real APY is never conflated with simulated_total_apy_pct');
+  }
+
+  // All 6 active block-fee assets & staked TVL
+  for (const sym of ['USDX', 'EURX', 'GOLD', 'SILVR', 'OILX', 'tSEQ']) {
+    check(econText.includes(sym), `block-fee asset ${sym} renders`);
+  }
+  check(econText.includes('Staked TVL') && econText.includes(api.fmtUsd(economicsFeed.staking.staked_tvl_usd)),
+    'staked TVL renders');
+
+  // Explorer links for confirmed drips
+  const links = findNodes(econNode, (x) => x.tagName === 'A');
+  const seqLinks = links.filter((a) => a.href.startsWith('https://sequentiatestnet.com/explorer/tx/'));
+  const confirmedDrips = (economicsFeed.recent_drips || []).filter((d) => d.confirmed === true || d.status === 'confirmed');
+  if (confirmedDrips.length) {
+    check(seqLinks.length > 0, 'confirmed fee drips link to the Sequentia testnet explorer');
+    check(seqLinks.every((a) => /^https:\/\/sequentiatestnet\.com\/explorer\/tx\/[0-9a-f]{64}$/i.test(a.href) && a.rel === 'noopener noreferrer'),
+      'all Sequentia drip links carry validated 64-hex txids and safe rel');
+  }
+
+  // Native Bitcoin L1 staker payouts
+  check(econText.includes('Native Bitcoin L1 staker payouts'), 'BTC L1 payout section renders');
+  check(econText.includes('tb1q...') && econText.includes('P2WPKH'), 'BTC L1 section notes direct tb1q... P2WPKH payouts');
+  check(econText.includes(api.fmtSats(economicsFeed.btc_l1_payout.caps.max_batch_sats))
+    && econText.includes(api.fmtSats(economicsFeed.btc_l1_payout.caps.max_day_sats)),
+    'BTC L1 batch and daily caps render');
+  const btcLinks = links.filter((a) => a.href.startsWith('https://mempool.space/testnet4/tx/'));
+  if ((economicsFeed.btc_l1_payout.recent_batches || []).length) {
+    check(btcLinks.length > 0, 'BTC L1 payout batches link to mempool.space/testnet4');
+    check(btcLinks.every((a) => /^https:\/\/mempool\.space\/testnet4\/tx\/[0-9a-f]{64}$/i.test(a.href) && a.rel === 'noopener noreferrer'),
+      'all BTC L1 batch links carry validated 64-hex txids and safe rel');
+  } else {
+    check(econText.includes('No testnet4 BTC payout batches sent yet'), 'empty BTC batch list degrades cleanly');
+  }
+}
+
+// Simulated note hidden when levo_simulated_component_24h is 0
+{
+  const noSim = {
+    ...ECONOMICS_FIXTURE,
+    simulated_total_apy_pct: {
+      distributed_24h: ECONOMICS_FIXTURE.real_apy_pct.distributed_24h,
+      distributed_7d: ECONOMICS_FIXTURE.real_apy_pct.distributed_7d,
+      accrued_24h_run_rate: ECONOMICS_FIXTURE.real_apy_pct.accrued_24h_run_rate,
+      levo_simulated_component_24h: 0,
+    },
+    btc_l1_payout: { ...ECONOMICS_FIXTURE.btc_l1_payout, enabled: false, recent_batches: [] },
+  };
+  const res = await renderFeed(FIXTURE, noSim, { econStatus: 200 });
+  const simNotes = findNodes(res.n.economics, (x) => x.className === 'econ-sim-note');
+  check(simNotes.length === 0, 'simulated note is omitted when levo_simulated_component_24h is 0');
+  check(res.n.economics.textContent.includes('Disabled'), 'disabled BTC L1 payout shows Disabled badge');
+  check(res.n.economics.textContent.includes('No testnet4 BTC payout batches sent yet'), 'empty BTC batches show empty notice');
+}
+
+// Graceful degradation on 404, network error, and price_status !== "ok"
+{
+  const e404 = await renderFeed(FIXTURE, null, { econStatus: 404 });
+  check(e404.n.economics.hidden === true, 'economics section stays hidden on 404');
+  check(e404.n.rows.innerHTML.includes('<tr class="row"'), 'pool board still renders on economics 404');
+
+  const eNet = await renderFeed(FIXTURE, null, { econThrow: true });
+  check(eNet.n.economics.hidden === true, 'economics section stays hidden on network error');
+  check(eNet.n.rows.innerHTML.includes('<tr class="row"'), 'pool board still renders on economics network error');
+
+  const badPrice = await renderFeed(FIXTURE, {
+    ...ECONOMICS_FIXTURE,
+    price_status: 'error: http://secret-oracle:9999 <script>alert(1)</script>',
+  }, { econStatus: 200 });
+  check(badPrice.n.economics.hidden === false, 'degraded price_status renders a clean degraded notice');
+  check(badPrice.n.economics.textContent.includes('Price feed degraded'), 'degraded price_status explains metrics are paused');
+  check(!badPrice.n.economics.textContent.includes('secret-oracle'), 'raw price_status error detail is never leaked');
+  check(!badPrice.n.economics.textContent.includes('2.14%'), 'APY percentages are withheld when price_status is not ok');
+  check(!badPrice.n.economics.textContent.includes('$5.38'), 'drip USD values are withheld when price_status is not ok');
+  check(badPrice.n.economics.textContent.includes('Native Bitcoin L1 staker payouts'),
+    'price-independent BTC L1 payout card still renders when price_status is degraded');
+  check(badPrice.n.economics.textContent.includes('Recent confirmed coinbase fee drips'),
+    'confirmed coinbase drips still render when price_status is degraded');
+  const degLinks = findNodes(badPrice.n.economics, (x) => x.tagName === 'A');
+  check(degLinks.some((a) => a.href.startsWith('https://sequentiatestnet.com/explorer/tx/')),
+    'confirmed drip explorer links remain available when price_status is degraded');
+  check(degLinks.some((a) => a.href.startsWith('https://mempool.space/testnet4/tx/')),
+    'BTC L1 batch mempool links remain available when price_status is degraded');
+  check(badPrice.n.rows.innerHTML.includes('<tr class="row"'), 'pool board still renders when price_status is degraded');
+}
+
+// Strict real vs simulated per-asset separation & pending queue exclusion
+{
+  const realByAsset = {
+    USDX: { amount: 1.00033083, usd: 1.000331 },
+    EURX: { amount: 0.18873405, usd: 0.201776 },
+    GOLD: { amount: 5.659e-5, usd: 0.206101 },
+    SILVR: { amount: 0.01103287, usd: 0.467463 },
+    OILX: { amount: 0.1245165, usd: 10.105759 },
+    tSEQ: { amount: 32.75752544, usd: 5.768239 },
+  };
+  const realSum = Object.values(realByAsset).reduce((s, x) => s + x.usd, 0);
+  const withRealByAsset = {
+    ...ECONOMICS_FIXTURE,
+    distributed: {
+      ...ECONOMICS_FIXTURE.distributed,
+      '24h': {
+        ...ECONOMICS_FIXTURE.distributed['24h'],
+        real_total_usd: Number(realSum.toFixed(6)),
+        real_by_asset: realByAsset,
+      },
+    },
+    accrued_24h: {
+      ...ECONOMICS_FIXTURE.accrued_24h,
+      real_by_asset: realByAsset,
+    },
+    pending: {
+      total_usd: 15.05,
+      by_asset: {
+        USDX: { amount: 10.0, usd: 10.0, by_source_atoms: { seqdex_5bps: 0, levo_simulated_400bps: 1000000000 }, drip_status: 'active' },
+        EURX: { amount: 5.0, usd: 5.0, real_atoms: 100000000, atoms: 500000000, drip_status: 'active' },
+        GOLD: { amount: 0, usd: 0, drip_status: 'active' },
+        SILVR: { amount: 0.001, usd: 0.05, real_usd: 0.05, drip_status: 'active' },
+        OILX: { amount: 0, usd: 0, drip_status: 'active' },
+        tSEQ: { amount: 0, usd: 0, drip_status: 'active' },
+      },
+    },
+  };
+  const rReal = await renderFeed(FIXTURE, withRealByAsset, { econStatus: 200 });
+  check(!rReal.n.economics.textContent.includes('incl. simulated'),
+    'no incl. simulated label when real_by_asset is provided');
+  const assetTiles = findNodes(rReal.n.economics, (x) => x.className === 'econ-asset');
+  check(assetTiles.length === 6, '6 per-asset tiles render');
+  const tileDistSum = assetTiles.reduce((sum, tile) => {
+    const vals = findNodes(tile, (x) => x.className === 'econ-asset-val');
+    const num = parseFloat(vals[0].textContent.replace(/[$,]/g, ''));
+    return sum + num;
+  }, 0);
+  check(Math.abs(tileDistSum - realSum) < 0.03,
+    `with real_by_asset populated, 6 per-asset tile USD values sum to real_total_usd (${tileDistSum.toFixed(2)} vs ${realSum.toFixed(2)})`);
+  check(rReal.n.economics.textContent.includes('$1.05'),
+    'pending drip queue excludes simulated Levo atoms (only $1.00 EURX real_atoms + $0.05 SILVR real_usd = $1.05)');
+  check(!rReal.n.economics.textContent.includes('$15.05'),
+    'simulated Levo pending USD never inflates pending drip queue');
+
+  // Legacy feed without real_by_asset + simulated_only_usd > 0 must show explicit incl. simulated label
+  const rLegacy = await renderFeed(FIXTURE, ECONOMICS_FIXTURE, { econStatus: 200 });
+  check(rLegacy.n.economics.textContent.includes('incl. simulated'),
+    'legacy feed without real_by_asset and simulated_only_usd > 0 renders explicit incl. simulated label');
+}
+
+// Staleness detection (generated_at > 600s and repeated refresh failures), out-of-order fetch guard,
+// zero TVL/height, zero active assets, BTC non-paid batch statuses, mobile data-l, and prototype safety
+{
+  const staleEcon = {
+    ...ECONOMICS_FIXTURE,
+    generated_at: Math.floor(Date.now() / 1000) - 900,
+  };
+  const rStale = await renderFeed(FIXTURE, staleEcon, { econStatus: 200 });
+  check(rStale.n.economics.textContent.includes('Stale feed'),
+    'economics feed older than 600s renders Stale feed warning badge');
+
+  // Repeated refresh failures after initial load trigger Stale feed
+  {
+    const { n, doc: d } = createDoc();
+    let econCalls = 0;
+    const view = new Function('document', 'fetch', 'setInterval', 'console',
+      script + '\nreturn {load, loadEconomics};')(
+      d,
+      async (url) => {
+        if (String(url).includes('economics.json')) {
+          econCalls += 1;
+          if (econCalls === 1) return { ok: true, status: 200, json: async () => ECONOMICS_FIXTURE };
+          throw new Error('timeout');
+        }
+        return { ok: true, status: 200, json: async () => FIXTURE };
+      },
+      () => 0, console);
+    await new Promise((r) => setTimeout(r, 10));
+    check(!n.economics.textContent.includes('Stale feed'), 'fresh loaded feed has no Stale feed badge');
+    await view.loadEconomics(); // fail #1
+    await view.loadEconomics(); // fail #2
+    check(n.economics.textContent.includes('Stale feed'),
+      'repeated refresh failures after initial load surface Stale feed warning badge');
+  }
+
+  // Monotonic reqId prevents slow older fetch from overwriting newer ECON state
+  {
+    const { n, doc: d } = createDoc();
+    let resolveSlow;
+    let callNum = 0;
+    const slowPayload = { ...ECONOMICS_FIXTURE, real_apy_pct: { ...ECONOMICS_FIXTURE.real_apy_pct, accrued_24h_run_rate: 9.99 } };
+    const fastPayload = { ...ECONOMICS_FIXTURE, real_apy_pct: { ...ECONOMICS_FIXTURE.real_apy_pct, accrued_24h_run_rate: 3.21 } };
+    const view = new Function('document', 'fetch', 'setInterval', 'console',
+      script + '\nreturn {loadEconomics};')(
+      d,
+      (url) => {
+        if (String(url).includes('economics.json')) {
+          callNum += 1;
+          if (callNum === 1) return new Promise((res) => { resolveSlow = () => res({ ok: true, status: 200, json: async () => slowPayload }); });
+          return Promise.resolve({ ok: true, status: 200, json: async () => fastPayload });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => FIXTURE });
+      },
+      () => 0, console);
+    await view.loadEconomics(); // call #2 (fast) wins
+    resolveSlow(); // call #1 (slow) resolves late
+    await new Promise((r) => setTimeout(r, 10));
+    check(n.economics.textContent.includes('3.21%') && !n.economics.textContent.includes('9.99%'),
+      'monotonic econReqId prevents slow out-of-order fetch from overwriting newer state');
+  }
+
+  // Zero TVL / height, zero active assets, levo_real_400bps in accrued sub-line, and BTC batch status fidelity
+  const edgeEcon = {
+    ...ECONOMICS_FIXTURE,
+    staking: { ...ECONOMICS_FIXTURE.staking, height: 0, staked_tvl_usd: 0 },
+    accrued_24h: {
+      ...ECONOMICS_FIXTURE.accrued_24h,
+      by_source_usd: { seqdex_5bps: 50, levo_real_400bps: 12.5, base_tx_fees: 1.0 },
+    },
+    pending: {
+      total_usd: 0,
+      by_asset: {
+        USDX: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
+        EURX: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
+        GOLD: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
+        SILVR: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
+        OILX: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
+        tSEQ: { amount: 0, usd: 0, drip_status: 'awaiting_funding' },
+      },
+    },
+    btc_l1_payout: {
+      ...ECONOMICS_FIXTURE.btc_l1_payout,
+      recent_batches: [
+        { txid: 'aa'.repeat(32), status: 'confirmed', total_sats: 50000, recipient_count: 3, ts: Math.floor(Date.now() / 1000) - 600 },
+        { txid: 'bb'.repeat(32), status: 'sent', total_sats: 40000, recipient_count: 2, ts: Math.floor(Date.now() / 1000) - 300 },
+        { txid: 'cc'.repeat(32), status: 'sending', total_sats: 30000, recipient_count: 2, ts: Math.floor(Date.now() / 1000) - 60 },
+        { txid: 'dd'.repeat(32), status: 'failed', total_sats: 20000, recipient_count: 1, ts: Math.floor(Date.now() / 1000) - 30 },
+        { txid: 'ee'.repeat(32), status: 'dropped', total_sats: 10000, recipient_count: 1, ts: Math.floor(Date.now() / 1000) - 10 },
+      ],
+    },
+  };
+  const rEdge = await renderFeed(FIXTURE, edgeEcon, { econStatus: 200 });
+  const bigApy = findNodes(rEdge.n.economics, (x) => x.className === 'econ-apy-big');
+  check(bigApy[0].textContent === 'n/a', 'staked_tvl_usd <= 0 displays n/a instead of 0.00%');
+  check(rEdge.n.economics.textContent.includes('Height n/a') && !rEdge.n.economics.textContent.includes('Height 0'),
+    'height <= 0 displays Height n/a instead of Height 0');
+  check(rEdge.n.economics.textContent.includes('Levo $12.50'),
+    'levo_real_400bps is shown in the 24h real accrued sub-line');
+  check(rEdge.n.economics.textContent.includes('Across 6 tracked block-fee assets'),
+    'pending drip queue sub-line says Across 6 tracked block-fee assets');
+  const zeroActiveBadge = findNodes(rEdge.n.economics, (x) => x.textContent === '0 of 6 active');
+  check(zeroActiveBadge.length === 1 && zeroActiveBadge[0].className.includes('b-warn') && !zeroActiveBadge[0].className.includes('b-ok'),
+    '0 of 6 active badge uses b-warn rather than b-ok');
+  const edgeBtcLinks = findNodes(rEdge.n.economics, (x) => x.tagName === 'A' && x.href.startsWith('https://mempool.space/testnet4/tx/'));
+  check(edgeBtcLinks.length === 2, 'only confirmed and sent BTC batches link to mempool.space (2 of 5)');
+  check(edgeBtcLinks.some((a) => a.href.endsWith('aa'.repeat(32))) && edgeBtcLinks.some((a) => a.href.endsWith('bb'.repeat(32))),
+    'failed/dropped/sending BTC batches do not get mempool links');
+  check(rEdge.n.economics.textContent.includes('Paid (confirmed)') && rEdge.n.economics.textContent.includes('Paid (sent)')
+    && rEdge.n.economics.textContent.includes('failed') && rEdge.n.economics.textContent.includes('dropped'),
+    'BTC batch statuses distinguish Paid (confirmed/sent) from failed/dropped');
+
+  // Mobile data-l labels present on drip and BTC batch cells
+  const labeledCells = findNodes(rEdge.n.economics, (x) => x.getAttribute && x.getAttribute('data-l'));
+  const labels = new Set(labeledCells.map((x) => x.getAttribute('data-l')));
+  for (const want of ['Asset', 'Source', 'Amount', 'USD', 'Block', 'Txid', 'Status', 'Recipients', 'Time', 'Testnet4 txid']) {
+    check(labels.has(want), `mobile data-l attribute "${want}" is present on transaction cells`);
+  }
+
+  // Object.hasOwn prototype-key safety in dripSourceInfo
+  const protoSrc = api.dripSourceInfo({ toString: 1, constructor: 1 });
+  check(protoSrc.label === 'toString, constructor', 'dripSourceInfo uses Object.hasOwn and never resolves Object.prototype keys');
+}
+
+// Strict XSS and txid validation checks on economics.json
+{
+  const xssStr = '<img src=x onerror=alert(1)>';
+  const maliciousEcon = {
+    ...ECONOMICS_FIXTURE,
+    mode: xssStr,
+    pending: {
+      total_usd: 1.5,
+      by_asset: {
+        [xssStr]: { amount: 1, usd: 1.5, drip_status: xssStr },
+      },
+    },
+    recent_drips: [
+      { txid: 'javascript:alert(1)', status: 'confirmed', confirmed: true, asset: xssStr, amount: 1, usd_value: 1, sources: { [xssStr]: 1 }, blockheight: 100 },
+      { txid: 'zz'.repeat(32), status: 'confirmed', confirmed: true, asset: 'USDX', amount: 1, usd_value: 1, sources: { seqdex_5bps: 1 }, blockheight: 101 },
+      { txid: 'ab'.repeat(31), status: 'confirmed', confirmed: true, asset: 'USDX', amount: 1, usd_value: 1, sources: { seqdex_5bps: 1 }, blockheight: 102 },
+      { txid: 'AB'.repeat(32), status: 'confirmed', confirmed: true, asset: 'USDX', amount: 1, usd_value: 1, sources: { seqdex_5bps: 1 }, blockheight: 103 },
+    ],
+    btc_l1_payout: {
+      ...ECONOMICS_FIXTURE.btc_l1_payout,
+      recent_batches: [
+        { txid: 'javascript:alert(2)', status: xssStr, total_sats: 10000, recipient_count: 1 },
+        { txid: '../etc/passwd', status: 'confirmed', total_sats: 10000, recipient_count: 1 },
+        { txid: '0123456789abcdef'.repeat(4), status: 'confirmed', total_sats: 20000, recipient_count: 2 },
+      ],
+    },
+  };
+  const xssEcon = await renderFeed(FIXTURE, maliciousEcon, { econStatus: 200 });
+  const allLinks = findNodes(xssEcon.n.economics, (x) => x.tagName === 'A');
+  check(allLinks.length === 2, 'only strictly valid 64-hex txids become links (2 of 7)');
+  check(allLinks.every((a) => /^https:\/\/(sequentiatestnet\.com\/explorer|mempool\.space\/testnet4)\/tx\/[0-9a-f]{64}$/i.test(a.href)),
+    'no javascript: or malformed URL ever enters an anchor href');
+  check(findNodes(xssEcon.n.economics, (x) => x.tagName === 'IMG' || x.tagName === 'SCRIPT').length === 0,
+    'XSS strings never create DOM elements in the economics panel');
+  check(xssEcon.n.economics.textContent.includes('invalid txid'), 'invalid txids render safely as plain placeholder text');
+  check(api.isValidTxid('a'.repeat(64)) && api.isValidTxid('F'.repeat(64)), 'isValidTxid accepts 64-char hex');
+  check(!api.isValidTxid('a'.repeat(63)) && !api.isValidTxid('a'.repeat(65)) && !api.isValidTxid('g'.repeat(64)) && !api.isValidTxid('javascript:alert(1)'),
+    'isValidTxid rejects non-64-hex strings');
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nPAGE RENDER OK');

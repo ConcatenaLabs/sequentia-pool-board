@@ -94,11 +94,21 @@ disturb them.
 
 ## Deploy
 
-The page fetches the absolute path `/pools/pools.json`, so serve the page at `/pools/` and
-the feed beneath it. With Caddy, which is what the testnet box runs:
+The page fetches `/pools/pools.json` and optionally `/pools/economics.json` (the sanitized
+public economics feed for live staker APY, multi-asset block-fee drips, and Bitcoin L1 staker
+payouts, served same-origin), so serve the page at `/pools/` and the feeds beneath it. If
+`/pools/economics.json` is not present or reports a degraded price feed, the pool table still
+renders normally. With Caddy, which is what the testnet box runs:
 
 ```caddyfile
 redir /pools /pools/ permanent
+handle /pools/economics.json {
+	header Cache-Control "public, max-age=15"
+	header Content-Type "application/json"
+	rewrite * /economics.json
+	root * /var/lib/seq-fee-distributor
+	file_server
+}
 handle_path /pools/* {
 	reverse_proxy 127.0.0.1:8091
 }

@@ -547,8 +547,33 @@ class TestPageContract(unittest.TestCase):
     def test_page_fetches_the_path_the_deploy_serves(self):
         page = (HERE / "index.html").read_text()
         self.assertIn("/pools/pools.json", page)
+        self.assertIn("/pools/economics.json", page)
         readme = (HERE / "README.md").read_text()
         self.assertIn("/pools/pools.json", readme, "README must document the path the page fetches")
+        self.assertIn("/pools/economics.json", readme, "README must document the economics feed path")
+
+    def test_economics_panel_contract_and_safety(self):
+        page = (HERE / "index.html").read_text()
+        for field in ("real_apy_pct", "accrued_24h_run_rate", "distributed_24h",
+                      "breakdown_24h", "seqdex_5bps", "levo_real_400bps", "base_tx_fees",
+                      "simulated_total_apy_pct", "levo_simulated_component_24h",
+                      "price_status", "staked_tvl_usd", "total_staked_tseq",
+                      "pending", "by_asset", "recent_drips",
+                      "btc_l1_payout", "pending_sats", "rollover_recipients",
+                      "rollover_sats", "all_time_paid_sats", "max_batch_sats",
+                      "max_day_sats", "recent_batches"):
+            self.assertIn(field, page, "index.html missing economics field %s" % field)
+        self.assertIn("/^[0-9a-f]{64}$/i", page, "txid links must validate 64-hex txids")
+        self.assertIn("https://sequentiatestnet.com/explorer/tx/", page)
+        self.assertIn("https://mempool.space/testnet4/tx/", page)
+        self.assertIn("real_by_asset", page)
+        self.assertIn("AbortController", page)
+        self.assertIn("econReqId", page)
+        self.assertIn("Object.hasOwn", page)
+        self.assertNotIn("\u2014", page, "public copy must avoid em dashes")
+        readme = (HERE / "README.md").read_text()
+        self.assertNotIn("Access-Control-Allow-Origin *", readme,
+                         "README Caddy snippet should serve sanitized economics.json same-origin")
 
     def test_page_is_self_contained(self):
         """No external CSS, JS or images: the board must render with only the
