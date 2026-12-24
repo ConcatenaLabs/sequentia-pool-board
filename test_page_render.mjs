@@ -455,11 +455,12 @@ check(nodes.intro.textContent.includes('stays offline'), 'hero highlights earnin
     'page hero displays Staking pools H1');
   const navOrder = [
     '<a class="seq-topbar-link" href="/wallet/">Wallet</a>',
-    '<a class="seq-topbar-link" href="/dex/">SeqDEX</a>',
     '<a class="seq-topbar-link" href="/pools/" aria-current="page">Pools</a>',
     '<a class="seq-topbar-link" href="/explorer/">Explorer</a>',
     '<a class="seq-topbar-link" href="/faucet" id="nav-faucet">Faucet</a>',
   ];
+  const topbarLinks = [...headerHtml.matchAll(/<a class="seq-topbar-link"[^>]*>[^<]+<\/a>/g)].map((m) => m[0]);
+  check(topbarLinks.length === 4, 'canonical top nav bar renders exactly 4 ecosystem links');
   let prevIdx = -1;
   let navInOrder = true;
   for (const snippet of navOrder) {
@@ -467,7 +468,10 @@ check(nodes.intro.textContent.includes('stays offline'), 'hero highlights earnin
     if (idx <= prevIdx) navInOrder = false;
     prevIdx = idx;
   }
-  check(navInOrder, 'canonical top nav bar renders Wallet, SeqDEX, Pools (aria-current=page), Explorer, Faucet in order');
+  check(navInOrder, 'canonical top nav bar renders Wallet, Pools (aria-current=page), Explorer, Faucet in order');
+  const footerHtml = (page.match(/<footer>[\s\S]*?<\/footer>/) || [''])[0];
+  check(!headerHtml.includes('/dex/') && !footerHtml.includes('/dex/') && !page.includes("makeLink('/dex/'"),
+    'top nav, footer, and page CTAs have zero /dex/ links');
 }
 
 // 4-card hero KPIs (including Pool / Solo Floor instead of false delegator minimum!)
